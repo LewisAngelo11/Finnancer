@@ -1,3 +1,5 @@
+"use client";
+
 import { Check } from "lucide-react";
 import { PlanRail } from "./plan-rail";
 
@@ -51,7 +53,7 @@ const plans = [
   },
 ];
 
-export function Pricing() {
+export function Pricing({ onSignup }: { onSignup: () => void }) {
   return (
     <section id="precios" className="scroll-mt-24 py-24 sm:py-32">
       <div className="mx-auto w-[min(1120px,calc(100%-2rem))]">
@@ -127,16 +129,30 @@ export function Pricing() {
                   ))}
                 </ul>
 
-                <a
-                  href="#"
-                  className={`mt-8 flex w-full items-center justify-center rounded-full px-6 py-3 font-semibold transition-colors ${
-                    plan.highlighted
-                      ? "bg-black text-white hover:bg-neutral-800"
-                      : "border border-white/15 text-white hover:bg-white/5"
-                  }`}
-                >
-                  {plan.cta}
-                </a>
+                {plan.cta === "Hablar con ventas" ? (
+                  <a
+                    href="#"
+                    className={`mt-8 flex w-full items-center justify-center rounded-full px-6 py-3 font-semibold transition-colors ${
+                      plan.highlighted
+                        ? "bg-black text-white hover:bg-neutral-800"
+                        : "border border-white/15 text-white hover:bg-white/5"
+                    }`}
+                  >
+                    {plan.cta}
+                  </a>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onSignup}
+                    className={`mt-8 flex w-full cursor-pointer items-center justify-center rounded-full px-6 py-3 font-semibold transition-colors ${
+                      plan.highlighted
+                        ? "bg-black text-white hover:bg-neutral-800"
+                        : "border border-white/15 text-white hover:bg-white/5"
+                    }`}
+                  >
+                    {plan.cta}
+                  </button>
+                )}
               </div>
             ))}
           </PlanRail>

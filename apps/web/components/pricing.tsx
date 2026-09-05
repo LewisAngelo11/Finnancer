@@ -1,0 +1,155 @@
+import { Check } from "lucide-react";
+import { PlanRail } from "./plan-rail";
+
+const plans = [
+  {
+    name: "Emprendedor",
+    price: "$0",
+    period: "/mes",
+    description: "Para autónomos y negocios que empiezan.",
+    cta: "Empezar gratis",
+    highlighted: false,
+    features: [
+      "Hasta 20 facturas mensuales",
+      "Conciliación básica de cuentas",
+      "Reporte de flujo de caja",
+      "1 usuario",
+      "Soporte por email",
+    ],
+  },
+  {
+    name: "Profesional",
+    price: "$29",
+    period: "/mes",
+    description: "Para pymes que quieren cerrar rápido y sin errores.",
+    cta: "Prueba 14 días gratis",
+    highlighted: true,
+    features: [
+      "Facturas y gastos ilimitados",
+      "Conciliación automática multicuenta",
+      "Declaraciones de impuestos",
+      "5 usuarios incluidos",
+      "Automatizaciones avanzadas",
+      "Soporte prioritario",
+    ],
+  },
+  {
+    name: "Empresa",
+    price: "A medida",
+    period: "",
+    description: "Para equipos financieros con necesidades complejas.",
+    cta: "Hablar con ventas",
+    highlighted: false,
+    features: [
+      "Todo lo de Profesional",
+      "Usuarios y permisos ilimitados",
+      "API y integraciones a medida",
+      "Cierres multicuenta y multientidad",
+      "Gestor de cuenta dedicado",
+      "SLA con disponibilidad 99.99%",
+    ],
+  },
+];
+
+export function Pricing() {
+  return (
+    <section id="precios" className="scroll-mt-24 py-24 sm:py-32">
+      <div className="mx-auto w-[min(1120px,calc(100%-2rem))]">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm font-medium text-white">
+            Precios
+          </span>
+          <h2 className="mt-5 font-display text-3xl font-bold tracking-tight text-white sm:text-5xl">
+            Planes simples, sin sorpresas
+          </h2>
+          <p className="mt-5 text-lg text-neutral-400">
+            Empieza gratis y escala cuando tu negocio lo pida. Sin permanencia,
+            cancela cuando quieras.
+          </p>
+        </div>
+
+        <div className="mt-16">
+          <PlanRail>
+            {plans.map((plan) => (
+              <div
+                key={plan.name}
+                className={`relative flex min-w-[82%] shrink-0 snap-center flex-col rounded-3xl p-8 md:min-w-0 md:shrink ${
+                  plan.highlighted
+                    ? "bg-white text-black shadow-[0_40px_90px_-30px_rgb(0_0_0_/_0.5)] lg:-my-5 lg:py-12"
+                    : "border border-white/10 bg-white/[0.03] text-white"
+                }`}
+              >
+              {plan.highlighted && (
+                <span className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-black">
+                  Popular
+                </span>
+              )}
+              <h3 className="text-lg font-semibold">{plan.name}</h3>
+              <p
+                className={`mt-1.5 text-sm ${
+                  plan.highlighted ? "text-neutral-500" : "text-neutral-400"
+                }`}
+              >
+                {plan.description}
+              </p>
+              <p className="mt-6 flex items-baseline gap-1">
+                <span className="font-display text-4xl font-bold tracking-tight">
+                  {plan.price}
+                </span>
+                <span
+                  className={`text-sm ${
+                    plan.highlighted ? "text-neutral-500" : "text-neutral-400"
+                  }`}
+                >
+                  {plan.period}
+                </span>
+              </p>
+
+                <ul className="mt-7 space-y-3.5">
+                  {plan.features.map((feature) => (
+                    <li
+                      key={feature}
+                      className={`flex items-start gap-3 text-sm ${
+                        plan.highlighted ? "text-neutral-600" : "text-neutral-400"
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full ${
+                          plan.highlighted
+                            ? "bg-black text-white"
+                            : "bg-white/10 text-white"
+                        }`}
+                      >
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+
+                <a
+                  href="#"
+                  className={`mt-8 flex w-full items-center justify-center rounded-full px-6 py-3 font-semibold transition-colors ${
+                    plan.highlighted
+                      ? "bg-black text-white hover:bg-neutral-800"
+                      : "border border-white/15 text-white hover:bg-white/5"
+                  }`}
+                >
+                  {plan.cta}
+                </a>
+              </div>
+            ))}
+          </PlanRail>
+        </div>
+
+        <p className="mt-12 text-center text-sm text-neutral-500">
+          ¿Necesitas facturación electrónica o un país específico?{" "}
+          <a href="#" className="font-medium text-white underline underline-offset-4 hover:text-primary">
+            Escríbenos
+          </a>{" "}
+          y te lo contamos.
+        </p>
+      </div>
+    </section>
+  );
+}

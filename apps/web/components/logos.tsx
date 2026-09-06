@@ -25,7 +25,7 @@ export function Logos() {
         <p className="mb-8 text-center text-sm font-medium uppercase tracking-widest text-neutral-500">
           Equipos financieros en empresas como
         </p>
-        <div className="relative overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
+        <div className="relative overflow-hidden mask-[linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
           <div className="animate-marquee flex w-max">
             <LogoRow />
             <LogoRow />

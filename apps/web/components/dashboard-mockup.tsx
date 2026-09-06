@@ -31,7 +31,16 @@ export function DashboardMockup() {
   return (
     <div className="glass-card relative overflow-hidden rounded-3xl bg-[#0a0a0a]/90 p-3 text-left shadow-[0_40px_120px_-20px_rgb(0_0_0/0.6)] sm:p-4">
       <div className="bg-grid-dark absolute inset-0 opacity-40" />
-      <div className="relative flex flex-col overflow-hidden rounded-2xl bg-[#0e0e0e] ring-1 ring-white/10 sm:flex-row">
+      <div className="relative flex flex-col overflow-hidden rounded-2xl bg-[#0e0e0e] ring-1 ring-white/10">
+        <div className="flex h-9 items-center gap-1.5 border-b border-white/5 px-3.5 sm:px-4">
+          <span className="h-3 w-3 rounded-full bg-[#ff5f57]" />
+          <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
+          <span className="h-3 w-3 rounded-full bg-[#28c840]" />
+          <span className="ml-2 text-[11px] text-neutral-500 sm:ml-3">
+            Finnancer · Resumen financiero
+          </span>
+        </div>
+        <div className="flex flex-col sm:flex-row">
         <aside className="hidden flex-col gap-3 border-r border-white/5 p-5 sm:flex">
           <div className="flex items-center gap-2">
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-white/10 text-white">
@@ -117,9 +126,9 @@ export function DashboardMockup() {
                   2025
                 </span>
               </div>
-              <div className="flex h-28 items-end gap-1.5 sm:h-32 sm:gap-2">
+              <div className="flex h-28 gap-1.5 sm:h-32 sm:gap-2">
                 {bars.map((bar) => (
-                  <div key={bar.v} className="flex flex-1 flex-col items-center gap-1.5">
+                  <div key={bar.v} className="flex flex-1 flex-col items-center justify-end gap-1.5">
                     <div
                       className={`w-full origin-bottom rounded-md ${
                         bar.highlight
@@ -184,6 +193,7 @@ export function DashboardMockup() {
               ))}
             </div>
           </div>
+        </div>
         </div>
       </div>
     </div>

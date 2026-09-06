@@ -77,8 +77,8 @@ export function Pricing({ onSignup }: { onSignup: () => void }) {
                 key={plan.name}
                 className={`relative flex min-w-[82%] shrink-0 snap-center flex-col rounded-3xl p-8 md:min-w-0 md:shrink ${
                   plan.highlighted
-                    ? "bg-white text-black shadow-[0_40px_90px_-30px_rgb(0_0_0_/_0.5)] lg:-my-5 lg:py-12"
-                    : "border border-white/10 bg-white/[0.03] text-white"
+                    ? "bg-white text-black shadow-[0_40px_90px_-30px_rgb(0_0_0/0.5)] lg:-my-5 lg:py-12"
+                    : "border border-white/10 bg-white/3 text-white"
                 }`}
               >
               {plan.highlighted && (

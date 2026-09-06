@@ -52,7 +52,7 @@ export function Hero({ onLogin }: { onLogin: () => void }) {
             <DashboardMockup />
           </div>
 
-          <div className="animate-float-slow glass-card absolute -left-4 top-8 hidden items-center gap-3 rounded-2xl px-4 py-3 shadow-xl md:flex lg:-left-16">
+          <div className="animate-float-slow glass-card absolute -left-4 bottom-16 hidden items-center gap-3 rounded-2xl px-4 py-3 shadow-xl md:flex lg:-left-16">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white">
               <TrendingUp className="h-5 w-5" />
             </span>
@@ -62,7 +62,7 @@ export function Hero({ onLogin }: { onLogin: () => void }) {
             </div>
           </div>
 
-          <div className="animate-float-slow glass-card absolute -right-4 bottom-16 hidden items-center gap-3 rounded-2xl px-4 py-3 shadow-xl md:flex lg:-right-16">
+          <div className="animate-float-slow glass-card absolute -right-4 -top-10 hidden items-center gap-3 rounded-2xl px-4 py-3 shadow-xl md:flex lg:-right-16">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/15 text-primary">
               <Sparkles className="h-5 w-5" />
             </span>

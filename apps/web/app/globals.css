@@ -8,7 +8,35 @@
   --muted: #0d0d0d;
   --muted-foreground: #a3a3a3;
   --border: #262626;
-  
+
+  --surface: #0f0f0f;
+  --surface-2: #0c0c0c;
+  --subtle: #737373;
+  --faint: #525252;
+  --overlay: rgb(255 255 255 / 0.05);
+  --overlay-soft: rgb(255 255 255 / 0.03);
+  --overlay-strong: rgb(255 255 255 / 0.1);
+  --button: #ffffff;
+  --button-foreground: #000000;
+  --button-hover: #e5e5e5;
+}
+
+.app-theme.light {
+  --background: #f6f6f7;
+  --foreground: #0a0a0a;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --border: #e4e4e7;
+  --surface: #ffffff;
+  --surface-2: #ffffff;
+  --subtle: #737373;
+  --faint: #a1a1aa;
+  --overlay: rgb(0 0 0 / 0.05);
+  --overlay-soft: rgb(0 0 0 / 0.03);
+  --overlay-strong: rgb(0 0 0 / 0.1);
+  --button: #0a0a0a;
+  --button-foreground: #ffffff;
+  --button-hover: #18181b;
 }
 
 .light-section {
@@ -26,6 +54,16 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-subtle: var(--subtle);
+  --color-faint: var(--faint);
+  --color-overlay: var(--overlay);
+  --color-overlay-soft: var(--overlay-soft);
+  --color-overlay-strong: var(--overlay-strong);
+  --color-button: var(--button);
+  --color-button-foreground: var(--button-foreground);
+  --color-button-hover: var(--button-hover);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-display);
@@ -195,9 +233,9 @@ body {
 
 .donut {
   background: conic-gradient(
-    #fafafa 0deg 210deg,
+    var(--foreground) 0deg 210deg,
     #2bd9a0 210deg 285deg,
-    rgb(255 255 255 / 0.08) 285deg 360deg
+    var(--overlay-strong) 285deg 360deg
   );
 }
 

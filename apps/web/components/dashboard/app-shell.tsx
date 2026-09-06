@@ -3,12 +3,14 @@
 import { useState, type ReactNode } from "react";
 import { Sidebar } from "./sidebar";
 import { Topbar } from "./topbar";
+import { ThemeProvider, useTheme, type Theme } from "../theme-provider";
 
-export function AppShell({ children }: { children: ReactNode }) {
+function Shell({ children }: { children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { theme } = useTheme();
 
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className={`app-theme ${theme} min-h-screen bg-background text-foreground`}>
       <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="lg:pl-60">
         <Topbar onMenuClick={() => setMenuOpen(true)} />
@@ -17,5 +19,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
       </div>
     </div>
+  );
+}
+
+export function AppShell({
+  children,
+  initialTheme = "dark",
+}: {
+  children: ReactNode;
+  initialTheme?: Theme;
+}) {
+  return (
+    <ThemeProvider initialTheme={initialTheme}>
+      <Shell>{children}</Shell>
+    </ThemeProvider>
   );
 }

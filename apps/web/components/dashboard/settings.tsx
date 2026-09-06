@@ -1,0 +1,278 @@
+"use client";
+
+import { LogOut, Moon, Save, Sparkles, Sun } from "lucide-react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { MOCK_USER, type User } from "@/lib/user";
+import { useTheme, type Theme } from "../theme-provider";
+
+function Card({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-border bg-surface p-6">
+      <h2 className="text-base font-semibold text-foreground">{title}</h2>
+      {description && <p className="mt-0.5 text-sm text-subtle">{description}</p>}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+function Field({
+  label,
+  type = "text",
+  defaultValue,
+  placeholder,
+}: {
+  label: string;
+  type?: string;
+  defaultValue?: string;
+  placeholder?: string;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs font-medium text-muted-foreground">{label}</span>
+      <input
+        type={type}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        className="w-full rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm text-foreground placeholder:text-faint focus:border-primary/50 focus:outline-none"
+      />
+    </label>
+  );
+}
+
+function SubmitButton({ children }: { children: React.ReactNode }) {
+  return (
+    <button
+      type="submit"
+      className="inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
+    >
+      <Save className="h-4 w-4" />
+      {children}
+    </button>
+  );
+}
+
+function Toggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onChange}
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+        checked ? "bg-primary" : "bg-overlay-strong"
+      }`}
+    >
+      <span
+        className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+          checked ? "translate-x-5" : ""
+        }`}
+      />
+    </button>
+  );
+}
+
+function NotificationItem({
+  title,
+  subtitle,
+  checked,
+  onChange,
+}: {
+  title: string;
+  subtitle: string;
+  checked: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2">
+      <div>
+        <p className="text-sm font-medium text-foreground">{title}</p>
+        <p className="text-xs text-subtle">{subtitle}</p>
+      </div>
+      <Toggle checked={checked} onChange={onChange} />
+    </div>
+  );
+}
+
+const THEME_OPTIONS: { mode: Theme; label: string; icon: typeof Moon }[] = [
+  { mode: "dark", label: "Oscuro", icon: Moon },
+  { mode: "light", label: "Claro", icon: Sun },
+];
+
+function AppearanceToggle() {
+  const { theme, setTheme } = useTheme();
+
+  return (
+    <div className="flex w-full rounded-xl border border-border bg-overlay p-1">
+      {THEME_OPTIONS.map((option) => (
+        <button
+          key={option.mode}
+          type="button"
+          aria-pressed={theme === option.mode}
+          onClick={() => setTheme(option.mode)}
+          className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+            theme === option.mode
+              ? "bg-surface text-foreground shadow-sm"
+              : "text-subtle hover:text-foreground"
+          }`}
+        >
+          <option.icon className="h-4 w-4" />
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SettingsView({ user = MOCK_USER }: { user?: User }) {
+  const router = useRouter();
+  const [notifications, setNotifications] = useState({
+    overdue: true,
+    payments: false,
+    reports: true,
+  });
+
+  function toggleNotification(key: keyof typeof notifications) {
+    setNotifications((current) => ({ ...current, [key]: !current[key] }));
+  }
+
+  function handleLogout() {
+    router.push("/");
+  }
+
+  const initials = user.name
+    .split(" ")
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div className="max-w-3xl space-y-6">
+      <header>
+        <h1 className="text-xl font-bold text-foreground">Ajustes</h1>
+        <p className="mt-1 text-sm text-subtle">
+          Configura tu perfil, seguridad y preferencias.
+        </p>
+      </header>
+
+      <Card title="Perfil" description="Tu información personal y de tu cuenta.">
+        <form
+          onSubmit={(event) => event.preventDefault()}
+          className="space-y-5"
+        >
+          <div className="flex items-center gap-4">
+            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-primary text-sm font-bold text-black">
+              {initials}
+            </div>
+            <span className="text-xs text-subtle">
+              Tu avatar aparece en el panel y en los reportes.
+            </span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nombre completo" defaultValue={user.name} />
+            <Field label="Correo electrónico" type="email" defaultValue={user.email} />
+          </div>
+          <SubmitButton>Guardar cambios</SubmitButton>
+        </form>
+      </Card>
+
+      <Card
+        title="Apariencia"
+        description="Cambia entre tema oscuro y claro. El color de la marca se mantiene."
+      >
+        <AppearanceToggle />
+      </Card>
+
+      <Card title="Seguridad" description="Actualiza tu contraseña de acceso.">
+        <form
+          onSubmit={(event) => event.preventDefault()}
+          className="space-y-4"
+        >
+          <Field
+            label="Contraseña actual"
+            type="password"
+            placeholder="••••••••"
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nueva contraseña" type="password" placeholder="••••••••" />
+            <Field label="Confirmar contraseña" type="password" placeholder="••••••••" />
+          </div>
+          <SubmitButton>Cambiar contraseña</SubmitButton>
+        </form>
+      </Card>
+
+      <Card title="Notificaciones" description="Elige qué avisos quieres recibir.">
+        <div className="divide-y divide-overlay">
+          <NotificationItem
+            title="Facturas vencidas"
+            subtitle="Te avisamos cuando una factura está por vencer."
+            checked={notifications.overdue}
+            onChange={() => toggleNotification("overdue")}
+          />
+          <NotificationItem
+            title="Pagos y cobranza"
+            subtitle="Novimiento de los pagos recibidos."
+            checked={notifications.payments}
+            onChange={() => toggleNotification("payments")}
+          />
+          <NotificationItem
+            title="Reportes listos"
+            subtitle="Cuando un reporte fiscal esté generado."
+            checked={notifications.reports}
+            onChange={() => toggleNotification("reports")}
+          />
+        </div>
+      </Card>
+
+      <Card title="Plan" description="Tu suscripción actual.">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-primary">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">Prueba Pro</p>
+              <p className="text-xs text-subtle">Finaliza en 14 días</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
+          >
+            Subir a Pro
+          </button>
+        </div>
+      </Card>
+
+      <section className="rounded-2xl border border-red-500/20 bg-red-500/5 p-6">
+        <h2 className="text-base font-semibold text-foreground">Sesión</h2>
+        <p className="mt-0.5 text-sm text-subtle">
+          Cierra la sesión en este dispositivo.
+        </p>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="mt-5 inline-flex items-center gap-2 rounded-full border border-red-500/30 px-5 py-2.5 text-sm font-semibold text-red-400 transition-colors hover:bg-red-500/10"
+        >
+          <LogOut className="h-4 w-4" />
+          Cerrar sesión
+        </button>
+      </section>
+    </div>
+  );
+}

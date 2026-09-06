@@ -8,7 +8,6 @@ const links = [
   { href: "#features", label: "Funciones" },
   { href: "#producto", label: "Producto" },
   { href: "#precios", label: "Precios" },
-  { href: "#faq", label: "FAQ" },
 ];
 
 export function Navbar({ onLogin }: { onLogin: () => void }) {
@@ -25,9 +24,9 @@ export function Navbar({ onLogin }: { onLogin: () => void }) {
     <>
       <header className="fixed inset-x-0 top-0 z-50">
         <div
-          className={`mx-auto flex h-14 items-center justify-between rounded-full px-5 transition-all duration-500 ${
+          className={`mx-auto flex h-14 items-center justify-between rounded-full p-2 transition-all duration-500 ${
             scrolled
-              ? "mt-4 w-[min(920px,calc(100%-2rem))] border border-white/15 bg-black/80 shadow-lg shadow-black/50 backdrop-blur-lg"
+              ? "mt-5 w-[min(900px,calc(100%-2rem))] border border-white/15 bg-black/80 shadow-lg shadow-black/50 backdrop-blur-lg"
               : "mt-5 w-[min(1180px,calc(100%-2rem))] border border-white/10 bg-black/60 backdrop-blur-md"
           }`}
         >
@@ -44,13 +43,13 @@ export function Navbar({ onLogin }: { onLogin: () => void }) {
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            <button
+            {/* <button
               type="button"
               onClick={onLogin}
               className="hidden rounded-full px-4 py-2 text-sm font-medium text-neutral-400 transition-colors hover:text-white sm:block"
             >
               Iniciar sesión
-            </button>
+            </button> */}
             <a
               href="#precios"
               className="btn-glow group flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black"

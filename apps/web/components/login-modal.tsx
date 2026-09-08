@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowRight, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { AuthModalShell } from "./auth-modal-shell";
 import { SocialAuth } from "./social-auth";
 import { Logo } from "./logo";
+import { markSessionActive } from "@/lib/session";
 
 type LoginModalProps = {
   open: boolean;
@@ -13,7 +15,42 @@ type LoginModalProps = {
 };
 
 export function LoginModal({ open, onClose, onSwitchToRegister }: LoginModalProps) {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        setError(data.error ?? "No se pudo iniciar sesión. Inténtalo de nuevo.");
+        return;
+      }
+
+      markSessionActive();
+      router.replace("/app");
+    } catch {
+      setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   return (
     <AuthModalShell open={open} onClose={onClose}>
@@ -31,7 +68,7 @@ export function LoginModal({ open, onClose, onSwitchToRegister }: LoginModalProp
         Inicia sesión para seguir con tu contabilidad al día.
       </p>
 
-      <form className="mt-7 space-y-5" onSubmit={(event) => event.preventDefault()}>
+      <form className="mt-7 space-y-5" onSubmit={handleSubmit}>
         <div>
           <label
             htmlFor="login-email"
@@ -47,6 +84,8 @@ export function LoginModal({ open, onClose, onSwitchToRegister }: LoginModalProp
               required
               autoComplete="email"
               placeholder="tucorreo@empresa.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               className="w-full bg-transparent py-3 text-sm text-white outline-none placeholder:text-neutral-600"
             />
           </div>
@@ -67,6 +106,8 @@ export function LoginModal({ open, onClose, onSwitchToRegister }: LoginModalProp
               required
               autoComplete="current-password"
               placeholder="••••••••••"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
               className="w-full bg-transparent py-3 text-sm text-white outline-none placeholder:text-neutral-600"
             />
             <button
@@ -101,12 +142,31 @@ export function LoginModal({ open, onClose, onSwitchToRegister }: LoginModalProp
           </a>
         </div>
 
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+          >
+            {error}
+          </p>
+        )}
+
         <button
           type="submit"
-          className="btn-glow group flex w-full items-center justify-center gap-2 rounded-full bg-white py-3 font-semibold text-black transition-colors hover:bg-neutral-200"
+          disabled={loading}
+          className="btn-glow group flex w-full items-center justify-center gap-2 rounded-full bg-white py-3 font-semibold text-black transition-colors hover:bg-neutral-200 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Iniciar sesión
-          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Iniciando sesión…
+            </>
+          ) : (
+            <>
+              Iniciar sesión
+              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </>
+          )}
         </button>
       </form>
 

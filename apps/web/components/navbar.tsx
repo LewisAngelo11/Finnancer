@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 import { Logo } from "./logo";
 
 const links = [
@@ -10,7 +11,7 @@ const links = [
   { href: "#precios", label: "Precios" },
 ];
 
-export function Navbar({ onLogin }: { onLogin: () => void }) {
+export function Navbar({ hasSession }: { hasSession: boolean }) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -43,20 +44,23 @@ export function Navbar({ onLogin }: { onLogin: () => void }) {
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            {/* <button
-              type="button"
-              onClick={onLogin}
-              className="hidden rounded-full px-4 py-2 text-sm font-medium text-neutral-400 transition-colors hover:text-white sm:block"
-            >
-              Iniciar sesión
-            </button> */}
-            <a
-              href="#precios"
-              className="btn-glow group flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black"
-            >
-              Comenzar gratis
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </a>
+            {hasSession ? (
+              <Link
+                href="/app"
+                className="btn-glow group flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black"
+              >
+                Ir al Dashboard
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            ) : (
+              <a
+                href="#precios"
+                className="btn-glow group flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black"
+              >
+                Comenzar gratis
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </a>
+            )}
           </div>
         </div>
       </header>

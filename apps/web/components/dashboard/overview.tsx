@@ -6,6 +6,7 @@ import {
   Wallet,
   CircleDollarSign,
 } from "lucide-react";
+import type { User } from "@/lib/user";
 
 const kpis = [
   { label: "Ingresos", value: "€28.4k", delta: "+12.4%", icon: ArrowUpRight, positive: true },
@@ -33,13 +34,13 @@ const movements = [
   { concept: "Pago proveedor logística", amount: "-1.240", positive: false },
 ];
 
-export function Overview() {
+export function Overview({ user }: { user: User | null }) {
   return (
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium uppercase tracking-wider text-subtle">
-            Hola, Laura
+            Hola, {user?.name.split(" ")[0] ?? "Usuario"}
           </p>
           <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">
             Resumen financiero

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
+import Link from "next/link";
 import { PlanRail } from "./plan-rail";
 
 const plans = [
@@ -13,7 +14,7 @@ const plans = [
     highlighted: false,
     features: [
       "Hasta 20 facturas mensuales",
-      "Conciliación básica de cuentas",
+      "Conciliación asistida",
       "Reporte de flujo de caja",
       "1 usuario",
       "Soporte por email",
@@ -21,17 +22,17 @@ const plans = [
   },
   {
     name: "Profesional",
-    price: "$29",
+    price: "$699",
     period: "/mes",
     description: "Para pymes que quieren cerrar rápido y sin errores.",
     cta: "Prueba 14 días gratis",
     highlighted: true,
     features: [
-      "Facturas y gastos ilimitados",
-      "Conciliación automática multicuenta",
+      "Facturas ilimitados",
+      "Conciliación automática",
+      "Automatizaciones avanzadas",
       "Declaraciones de impuestos",
       "5 usuarios incluidos",
-      "Automatizaciones avanzadas",
       "Soporte prioritario",
     ],
   },
@@ -53,7 +54,13 @@ const plans = [
   },
 ];
 
-export function Pricing({ onSignup }: { onSignup: () => void }) {
+export function Pricing({
+  onSignup,
+  hasSession,
+}: {
+  onSignup: () => void;
+  hasSession: boolean;
+}) {
   return (
     <section id="precios" className="scroll-mt-24 py-24 sm:py-32">
       <div className="mx-auto w-[min(1120px,calc(100%-2rem))]">
@@ -140,6 +147,17 @@ export function Pricing({ onSignup }: { onSignup: () => void }) {
                   >
                     {plan.cta}
                   </a>
+                ) : hasSession ? (
+                  <Link
+                    href="/app"
+                    className={`mt-8 flex w-full items-center justify-center rounded-full px-6 py-3 font-semibold transition-colors ${
+                      plan.highlighted
+                        ? "bg-black text-white hover:bg-neutral-800"
+                        : "border border-white/15 text-white hover:bg-white/5"
+                    }`}
+                  >
+                    Ir al Dashboard
+                  </Link>
                 ) : (
                   <button
                     type="button"

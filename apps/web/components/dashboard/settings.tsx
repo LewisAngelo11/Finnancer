@@ -3,8 +3,9 @@
 import { LogOut, Moon, Save, Sparkles, Sun } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MOCK_USER, type User } from "@/lib/user";
+import { useCurrentUser } from "@/lib/use-current-user";
 import { useTheme, type Theme } from "../theme-provider";
+import { clearSessionActive } from "@/lib/session";
 
 function Card({
   title,
@@ -48,11 +49,18 @@ function Field({
   );
 }
 
-function SubmitButton({ children }: { children: React.ReactNode }) {
+function SubmitButton({
+  children,
+  disabled = false,
+}: {
+  children: React.ReactNode;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="submit"
-      className="inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
+      disabled={disabled}
+      className="inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
     >
       <Save className="h-4 w-4" />
       {children}
@@ -138,8 +146,9 @@ function AppearanceToggle() {
   );
 }
 
-export function SettingsView({ user = MOCK_USER }: { user?: User }) {
+export function SettingsView() {
   const router = useRouter();
+  const { user, loading } = useCurrentUser();
   const [notifications, setNotifications] = useState({
     overdue: true,
     payments: false,
@@ -151,15 +160,25 @@ export function SettingsView({ user = MOCK_USER }: { user?: User }) {
   }
 
   function handleLogout() {
-    router.push("/");
+    void (async () => {
+      try {
+        await fetch("/api/auth/logout", { method: "POST" });
+      } finally {
+        clearSessionActive();
+        router.replace("/");
+        router.refresh();
+      }
+    })();
   }
 
-  const initials = user.name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const initials = user?.name
+    ? user.name
+        .split(" ")
+        .map((part) => part[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase()
+    : "•";
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -176,7 +195,7 @@ export function SettingsView({ user = MOCK_USER }: { user?: User }) {
           className="space-y-5"
         >
           <div className="flex items-center gap-4">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-primary text-sm font-bold text-black">
+            <div className="grid h-14 w-14 place-items-center rounded-full bg-primary text-sm font-bold text-black">
               {initials}
             </div>
             <span className="text-xs text-subtle">
@@ -184,10 +203,19 @@ export function SettingsView({ user = MOCK_USER }: { user?: User }) {
             </span>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Nombre completo" defaultValue={user.name} />
-            <Field label="Correo electrónico" type="email" defaultValue={user.email} />
+            <Field
+              key={`name-${user?.id ?? "loading"}`}
+              label="Nombre completo"
+              defaultValue={user?.name ?? ""}
+            />
+            <Field
+              key={`email-${user?.id ?? "loading"}`}
+              label="Correo electrónico"
+              type="email"
+              defaultValue={user?.email ?? ""}
+            />
           </div>
-          <SubmitButton>Guardar cambios</SubmitButton>
+          <SubmitButton disabled={loading}>Guardar cambios</SubmitButton>
         </form>
       </Card>
 

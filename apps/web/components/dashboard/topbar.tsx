@@ -20,11 +20,11 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
           <Logo />
         </div>
 
-<div className="hidden text-sm text-muted-foreground lg:block">
-            Acme S.A. de C.V.
-            <span className="mx-2 text-border">·</span>
-            <span className="text-subtle">Cierre fiscal 2025</span>
-          </div>
+        <div className="hidden text-sm text-muted-foreground lg:block">
+          Acme S.A. de C.V.
+          <span className="mx-2 text-border">·</span>
+          <span className="text-subtle">Cierre fiscal 2025</span>
+        </div>
 
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-2 rounded-full border border-border bg-overlay px-3.5 py-2 text-sm text-subtle sm:flex">

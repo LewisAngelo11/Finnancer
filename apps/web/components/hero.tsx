@@ -1,12 +1,13 @@
 "use client";
 
 import { ArrowRight, LogIn, Sparkles, TrendingUp } from "lucide-react";
+import Link from "next/link";
 import { DashboardMockup } from "./dashboard-mockup";
 
-export function Hero({ onLogin }: { onLogin: () => void }) {
+export function Hero({ onLogin, hasSession }: { onLogin: () => void; hasSession: boolean }) {
   return (
     <section className="relative overflow-hidden pt-32 sm:pt-40">
-      <div className="bg-grid-dark pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_70%_60%_at_50%_0%,black,transparent)]" />
+      <div className="bg-grid-dark pointer-events-none absolute inset-0 mask-[radial-gradient(ellipse_70%_60%_at_50%_0%,black,transparent)]" />
 
       <div className="relative mx-auto w-[min(1120px,calc(100%-2rem))]">
         <div className="flex flex-col items-center text-center">
@@ -26,28 +27,40 @@ export function Hero({ onLogin }: { onLogin: () => void }) {
             sola plataforma pensada para equipos financieros modernos.
           </p>
           <div className="animate-fade-up delay-300 mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
-            <a
-              href="#precios"
-              className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-black sm:w-auto"
-            >
-              Comenzar gratis
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-            </a>
-            <button
-              type="button"
-              onClick={onLogin}
-              className="group inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/20 px-7 py-3.5 font-medium text-white transition-colors hover:bg-white/10 sm:w-auto"
-            >
-              <span className="grid h-6 w-6 place-items-center rounded-full bg-white/10 transition-transform group-hover:scale-110">
-                <LogIn className="h-3 w-3" />
-              </span>
-              Iniciar sesión
-            </button>
+            {hasSession ? (
+              <Link
+                href="/app"
+                className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-black sm:w-auto"
+              >
+                Ir al Dashboard
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            ) : (
+              <>
+                <a
+                  href="#precios"
+                  className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-black sm:w-auto"
+                >
+                  Comenzar gratis
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={onLogin}
+                  className="group inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/20 px-7 py-3.5 font-medium text-white transition-colors hover:bg-white/10 sm:w-auto"
+                >
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-white/10 transition-transform group-hover:scale-110">
+                    <LogIn className="h-3 w-3" />
+                  </span>
+                  Iniciar sesión
+                </button>
+              </>
+            )}
           </div>
         </div>
 
         <div className="relative mx-auto mt-14 max-w-4xl sm:mt-20">
-          <div className="pointer-events-none absolute -inset-x-8 -top-8 h-40 bg-gradient-to-b from-black to-transparent" />
+          <div className="pointer-events-none absolute -inset-x-8 -top-8 h-40 bg-linear-to-b from-black to-transparent" />
           <div className="animate-fade-up delay-500 relative">
             <DashboardMockup />
           </div>

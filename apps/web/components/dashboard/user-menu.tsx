@@ -1,12 +1,15 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { LogOut, Settings } from "lucide-react";
+import { LogIn, LogOut, Settings } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MOCK_USER, type User } from "@/lib/user";
+import Link from "next/link";
+import { useCurrentUser } from "@/lib/use-current-user";
+import { clearSessionActive } from "@/lib/session";
 
-export function UserMenu({ user = MOCK_USER }: { user?: User }) {
+export function UserMenu() {
+  const { user } = useCurrentUser();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -32,15 +35,26 @@ export function UserMenu({ user = MOCK_USER }: { user?: User }) {
     };
   }, [open]);
 
-  const initials = user.name
-    .split(" ")
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+  const initials = user?.name
+    ? user.name
+        .split(" ")
+        .map((part) => part[0])
+        .slice(0, 2)
+        .join("")
+        .toUpperCase()
+    : "•";
 
   function handleLogout() {
-    router.push("/");
+    void (async () => {
+      try {
+        await fetch("/api/auth/logout", { method: "POST" });
+      } finally {
+        clearSessionActive();
+        setOpen(false);
+        router.replace("/");
+        router.refresh();
+      }
+    })();
   }
 
   return (
@@ -65,26 +79,43 @@ export function UserMenu({ user = MOCK_USER }: { user?: User }) {
             className="absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
           >
             <div className="border-b border-overlay px-4 py-3">
-              <p className="truncate text-sm font-semibold text-foreground">{user.name}</p>
-              <p className="truncate text-xs text-subtle">{user.email}</p>
+              <p className="truncate text-sm font-semibold text-foreground">
+                {user?.name ?? "Tu cuenta"}
+              </p>
+              <p className="truncate text-xs text-subtle">
+                {user?.email ?? "Sin sesión iniciada"}
+              </p>
             </div>
             <div className="p-1.5">
-              <a
-                href="/app/ajustes"
-                onClick={() => setOpen(false)}
-                className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground"
-              >
-                <Settings className="h-4 w-4" />
-                Perfil y ajustes
-              </a>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-400 transition-colors hover:bg-red-500/10"
-              >
-                <LogOut className="h-4 w-4" />
-                Cerrar sesión
-              </button>
+              {user ? (
+                <>
+                  <a
+                    href="/app/ajustes"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground"
+                  >
+                    <Settings className="h-4 w-4" />
+                    Perfil y ajustes
+                  </a>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-red-400 transition-colors hover:bg-red-500/10"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Cerrar sesión
+                  </button>
+                </>
+              ) : (
+                <Link
+                  href="/"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground"
+                >
+                  <LogIn className="h-4 w-4" />
+                  Iniciar sesión
+                </Link>
+              )}
             </div>
           </motion.div>
         )}

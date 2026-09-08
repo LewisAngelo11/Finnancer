@@ -1,6 +1,7 @@
 import { ArrowRight } from "lucide-react";
+import Link from "next/link";
 
-export function CTA() {
+export function CTA({ hasSession }: { hasSession: boolean }) {
   return (
     <section className="relative px-4 py-24 sm:py-32">
       <div className="mx-auto w-[min(1120px,calc(100%-2rem))]">
@@ -22,13 +23,23 @@ export function CTA() {
               con Finnancer. Gratis para siempre, sin tarjeta de crédito.
             </p>
             <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <a
-                href="#precios"
-                className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-black px-8 py-4 font-semibold text-white sm:w-auto"
-              >
-                Crear cuenta gratis
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-              </a>
+              {hasSession ? (
+                <Link
+                  href="/app"
+                  className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-black px-8 py-4 font-semibold text-white sm:w-auto"
+                >
+                  Ir al Dashboard
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              ) : (
+                <a
+                  href="#precios"
+                  className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-black px-8 py-4 font-semibold text-white sm:w-auto"
+                >
+                  Crear cuenta gratis
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </a>
+              )}
               <a
                 href="#"
                 className="inline-flex w-full items-center justify-center rounded-full border border-neutral-300 px-8 py-4 font-medium text-black transition-colors hover:bg-neutral-100 sm:w-auto"

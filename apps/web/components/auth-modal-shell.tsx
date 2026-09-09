@@ -5,13 +5,26 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 
+export type ModalOrigin = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 type AuthModalShellProps = {
   open: boolean;
   onClose: () => void;
+  origin?: ModalOrigin | null;
   children: ReactNode;
 };
 
-export function AuthModalShell({ open, onClose, children }: AuthModalShellProps) {
+export function AuthModalShell({
+  open,
+  onClose,
+  origin,
+  children,
+}: AuthModalShellProps) {
   useEffect(() => {
     if (!open) return;
 
@@ -31,6 +44,27 @@ export function AuthModalShell({ open, onClose, children }: AuthModalShellProps)
 
   if (typeof document === "undefined") return null;
 
+  // Distancia del centro del botón al centro del viewport, en el espacio
+  // del panel (que está centrado). Al aplicarla junto a un scale pequeño,
+  // el panel parece "salir" de la posición exacta del botón.
+  const viewportCenterX = window.innerWidth / 2;
+  const viewportCenterY = window.innerHeight / 2;
+  const originX = origin ? origin.x + origin.width / 2 : null;
+  const originY = origin ? origin.y + origin.height / 2 : null;
+
+  const fromOrigin = {
+    x: originX !== null ? originX - viewportCenterX : 0,
+    y: originY !== null ? originY - viewportCenterY : 0,
+  };
+
+  const panelInitial = origin
+    ? { opacity: 1, scale: 0.1, x: fromOrigin.x, y: fromOrigin.y }
+    : { opacity: 1, scale: 0.92, y: 16 };
+
+  const panelExit = origin
+    ? { opacity: 1, scale: 0.1, x: fromOrigin.x * 0.85, y: fromOrigin.y * 0.85 }
+    : { opacity: 1, scale: 0.95, y: 8 };
+
   return createPortal(
     <AnimatePresence>
       {open && (
@@ -42,19 +76,33 @@ export function AuthModalShell({ open, onClose, children }: AuthModalShellProps)
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.18 }}
+          transition={{ duration: 0.3 }}
         >
           <motion.div
             className="absolute inset-0 bg-black/70 backdrop-blur-sm"
             onClick={onClose}
           />
 
+          {origin && (
+            <motion.div
+              aria-hidden
+              className="pointer-events-none absolute"
+              style={{ left: originX!, top: originY! }}
+              initial={{ width: origin.width, height: origin.height, x: "-50%", y: "-50%", scale: 1, opacity: 0.55 }}
+              animate={{ width: 320, height: 320, x: "-50%", y: "-50%", scale: 1.8, opacity: 0 }}
+              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <div className="h-full w-full rounded-full bg-primary/15" />
+            </motion.div>
+          )}
+
           <motion.div
-            initial={{ opacity: 0, scale: 0.6, y: -48, transformOrigin: "top center" }}
-            animate={{ opacity: 1, scale: 1, y: 0, transformOrigin: "top center" }}
-            exit={{ opacity: 0, scale: 0.6, y: -48, transformOrigin: "top center" }}
-            transition={{ type: "spring", stiffness: 300, damping: 26, mass: 0.9 }}
+            initial={panelInitial}
+            animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+            exit={panelExit}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             className="relative h-full w-full sm:h-auto sm:max-w-md"
+            style={{ transformOrigin: "50% 50%" }}
           >
             <div className="relative flex h-full w-full flex-col overflow-y-auto border border-white/10 bg-black/60 p-6 shadow-[0_40px_120px_-20px_rgb(0_0_0/0.8)] backdrop-blur-md sm:block sm:h-auto sm:overflow-visible sm:rounded-3xl sm:p-9">
               <div className="bg-grid-dark pointer-events-none absolute inset-0 opacity-40" />

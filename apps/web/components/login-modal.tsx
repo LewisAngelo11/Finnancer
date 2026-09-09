@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
-import { AuthModalShell } from "./auth-modal-shell";
+import { AuthModalShell, type ModalOrigin } from "./auth-modal-shell";
 import { SocialAuth } from "./social-auth";
 import { Logo } from "./logo";
 import { markSessionActive } from "@/lib/session";
@@ -12,9 +12,15 @@ type LoginModalProps = {
   open: boolean;
   onClose: () => void;
   onSwitchToRegister: () => void;
+  origin?: ModalOrigin | null;
 };
 
-export function LoginModal({ open, onClose, onSwitchToRegister }: LoginModalProps) {
+export function LoginModal({
+  open,
+  onClose,
+  onSwitchToRegister,
+  origin,
+}: LoginModalProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -53,7 +59,7 @@ export function LoginModal({ open, onClose, onSwitchToRegister }: LoginModalProp
   }
 
   return (
-    <AuthModalShell open={open} onClose={onClose}>
+    <AuthModalShell open={open} onClose={onClose} origin={origin}>
       <div className="flex justify-center">
         <Logo />
       </div>

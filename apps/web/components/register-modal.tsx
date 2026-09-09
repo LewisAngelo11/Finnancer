@@ -12,7 +12,7 @@ import {
   Sparkles,
   User,
 } from "lucide-react";
-import { AuthModalShell } from "./auth-modal-shell";
+import { AuthModalShell, type ModalOrigin } from "./auth-modal-shell";
 import { SocialAuth } from "./social-auth";
 import { Logo } from "./logo";
 import { markSessionActive } from "@/lib/session";
@@ -21,12 +21,14 @@ type RegisterModalProps = {
   open: boolean;
   onClose: () => void;
   onSwitchToLogin: () => void;
+  origin?: ModalOrigin | null;
 };
 
 export function RegisterModal({
   open,
   onClose,
   onSwitchToLogin,
+  origin,
 }: RegisterModalProps) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -75,7 +77,7 @@ export function RegisterModal({
   {/* Render confirmation message */}
   if (confirmationSent) {
     return (
-      <AuthModalShell open={open} onClose={onClose}>
+<AuthModalShell open={open} onClose={onClose} origin={origin}>
         <div className="flex justify-center">
           <Logo />
         </div>
@@ -111,7 +113,7 @@ export function RegisterModal({
   }
 
   return (
-    <AuthModalShell open={open} onClose={onClose}>
+    <AuthModalShell open={open} onClose={onClose} origin={origin}>
       <div className="flex justify-center">
         <Logo />
       </div>

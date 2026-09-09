@@ -12,25 +12,36 @@ import { CTA } from "./cta";
 import { Footer } from "./footer";
 import { LoginModal } from "./login-modal";
 import { RegisterModal } from "./register-modal";
+import { type ModalOrigin } from "./auth-modal-shell";
 import { hasLocalSession } from "@/lib/session";
 
 export function Landing({ initialHasSession }: { initialHasSession: boolean }) {
   const [loginOpen, setLoginOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [loginOrigin, setLoginOrigin] = useState<ModalOrigin | null>(null);
+  const [registerOrigin, setRegisterOrigin] = useState<ModalOrigin | null>(null);
   const [hasSession] = useState(() => initialHasSession || hasLocalSession());
 
-  const openLogin = () => setLoginOpen(true);
+  const openLogin = (origin: ModalOrigin | null) => {
+    setLoginOrigin(origin);
+    setLoginOpen(true);
+  };
   const closeLogin = () => setLoginOpen(false);
-  const openRegister = () => setRegisterOpen(true);
+  const openRegister = (origin: ModalOrigin | null) => {
+    setRegisterOrigin(origin);
+    setRegisterOpen(true);
+  };
   const closeRegister = () => setRegisterOpen(false);
 
   const switchToRegister = () => {
     setLoginOpen(false);
+    setRegisterOrigin(loginOrigin);
     setRegisterOpen(true);
   };
 
   const switchToLogin = () => {
     setRegisterOpen(false);
+    setLoginOrigin(registerOrigin);
     setLoginOpen(true);
   };
 
@@ -50,11 +61,13 @@ export function Landing({ initialHasSession }: { initialHasSession: boolean }) {
         open={loginOpen}
         onClose={closeLogin}
         onSwitchToRegister={switchToRegister}
+        origin={loginOrigin}
       />
       <RegisterModal
         open={registerOpen}
         onClose={closeRegister}
         onSwitchToLogin={switchToLogin}
+        origin={registerOrigin}
       />
     </main>
   );

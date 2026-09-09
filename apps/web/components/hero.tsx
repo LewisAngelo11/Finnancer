@@ -3,8 +3,15 @@
 import { ArrowRight, LogIn, Sparkles, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import { DashboardMockup } from "./dashboard-mockup";
+import { type ModalOrigin } from "./auth-modal-shell";
 
-export function Hero({ onLogin, hasSession }: { onLogin: () => void; hasSession: boolean }) {
+export function Hero({
+  onLogin,
+  hasSession,
+}: {
+  onLogin: (origin: ModalOrigin) => void;
+  hasSession: boolean;
+}) {
   return (
     <section className="relative overflow-hidden pt-32 sm:pt-40">
       <div className="bg-grid-dark pointer-events-none absolute inset-0 mask-[radial-gradient(ellipse_70%_60%_at_50%_0%,black,transparent)]" />
@@ -46,7 +53,7 @@ export function Hero({ onLogin, hasSession }: { onLogin: () => void; hasSession:
                 </a>
                 <button
                   type="button"
-                  onClick={onLogin}
+                  onClick={(event) => onLogin(event.currentTarget.getBoundingClientRect())}
                   className="group inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/20 px-7 py-3.5 font-medium text-white transition-colors hover:bg-white/10 sm:w-auto"
                 >
                   <span className="grid h-6 w-6 place-items-center rounded-full bg-white/10 transition-transform group-hover:scale-110">

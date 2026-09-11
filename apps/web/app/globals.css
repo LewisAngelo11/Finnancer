@@ -234,7 +234,7 @@ body {
 .donut {
   background: conic-gradient(
     var(--foreground) 0deg 210deg,
-    #2bd9a0 210deg 285deg,
+    var(--primary) 210deg 285deg,
     var(--overlay-strong) 285deg 360deg
   );
 }

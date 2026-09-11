@@ -66,7 +66,7 @@ export function RegisterModal({
       }
 
       markSessionActive();
-      router.replace("/app");
+      router.replace("/onboarding");
     } catch {
       setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
     } finally {

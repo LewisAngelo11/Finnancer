@@ -15,6 +15,8 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { Select } from "../ui/select";
+
 const stats = [
   {
     label: "Ingresos este mes",
@@ -116,22 +118,14 @@ function FilterSelect({
   options: string[];
 }) {
   return (
-    <label className="relative">
-      <select
-        defaultValue=""
-        className="appearance-none rounded-xl border border-border bg-surface py-2.5 pl-3.5 pr-8 text-sm text-muted-foreground outline-none transition-colors focus:border-primary/50"
-      >
-        <option value="" disabled>
-          {placeholder}
-        </option>
-        {options.map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-    </label>
+    <Select
+      label={placeholder}
+      compact
+      options={[
+        { value: "", label: placeholder },
+        ...options.map((option) => ({ value: option, label: option })),
+      ]}
+    />
   );
 }
 

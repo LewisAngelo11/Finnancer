@@ -7,7 +7,6 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronDown,
   Clock,
   CreditCard,
   Euro,
@@ -17,6 +16,9 @@ import {
   User,
   Wallet,
 } from "lucide-react";
+
+import { Select } from "../ui/select";
+import { DateInput } from "../ui/date-input";
 
 const CATEGORIAS = ["Ventas", "Servicios", "Otros"];
 const CUENTAS = ["Banco principal", "Efectivo"];
@@ -28,8 +30,6 @@ const fieldClasses =
 
 const inputClasses =
   "w-full bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-faint";
-
-const selectClasses = `${inputClasses} appearance-none`;
 
 const labelClasses =
   "mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground";
@@ -117,22 +117,23 @@ function CampoInput({ campo }: { campo: Campo }) {
         <label htmlFor={campo.id} className={labelClasses}>
           {campo.label}
         </label>
-        <div className={fieldClasses}>
-          <campo.icon className="h-4 w-4 shrink-0 text-subtle" />
-          <select
-            id={campo.id}
-            required={campo.required}
-            defaultValue={campo.defaultOption ?? ""}
-            className={selectClasses}
-          >
-            {campo.options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <ChevronDown className="h-4 w-4 shrink-0 text-subtle" />
-        </div>
+        <Select
+          id={campo.id}
+          label={campo.label}
+          required={campo.required}
+          defaultValue={campo.defaultOption}
+          options={campo.options}
+          icon={campo.icon}
+        />
+      </div>
+    );
+  }
+
+  if (campo.type === "date") {
+    return (
+      <div>
+        <label htmlFor={campo.id} className={labelClasses}>{campo.label}</label>
+        <DateInput id={campo.id} required={campo.required} />
       </div>
     );
   }
@@ -192,14 +193,14 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
         <div className="space-y-5">
           <CampoInput campo={campos.concepto} />
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
+            <CampoInput campo={campos.formaPago} />
             <CampoInput campo={campos.monto} />
             <CampoInput campo={campos.fecha} />
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <CampoInput campo={campos.cliente} />
-            <CampoInput campo={campos.formaPago} />
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">

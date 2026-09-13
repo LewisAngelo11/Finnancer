@@ -53,7 +53,14 @@ const navItems: NavItem[] = [
     ],
   },
   { label: "Facturación", icon: Receipt, href: "/app/facturacion" },
-  { label: "Cuentas", icon: Wallet, href: "/app/cuentas" },
+  {
+    label: "Cuentas",
+    icon: Wallet,
+    children: [
+      { label: "Mis Cuentas", href: "/app/cuentas", icon: Wallet },
+      { label: "Conciliación Bancaria", href: "/app/cuentas/conciliacion-bancaria", icon: FileCheck2 },
+    ],
+  },
   { label: "Contactos", icon: Users, href: "/app/contactos" },
   {
     label: "Contabilidad",
@@ -93,11 +100,11 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <>
-      <div className="flex h-14 items-center px-2">
+      <div className="flex h-16 items-center px-4 border-b border-b-border">
         <Logo />
       </div>
 
-      <nav className="mt-6 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+      <nav className="py-6 px-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
         {navItems.map((item) => {
           if (item.children) {
             const hasActiveChild = item.children.some(
@@ -113,7 +120,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   aria-expanded={isOpen}
                   className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
                     hasActiveChild
-                      ? "bg-overlay-strong text-foreground"
+                      ? "text-foreground"
                       : "text-subtle hover:bg-overlay hover:text-foreground"
                   }`}
                 >
@@ -135,36 +142,30 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       transition={{ duration: 0.2, ease: "easeOut" }}
                       className="overflow-hidden"
                     >
-                      <div className="relative mt-1">
-                        <span
-                          aria-hidden="true"
-                          className="absolute bottom-2 left-5.75 top-0 w-px bg-border"
-                        />
-                        <div className="flex flex-col gap-0.5">
-                          {item.children.map((child) => {
-                            const isActive = child.href === pathname;
-                            const Icon = child.icon;
-                            return (
-                              <a
-                                key={child.label}
-                                href={child.href}
-                                onClick={onNavigate}
-                                className={`relative flex items-center gap-2.5 rounded-xl py-2 pl-9 pr-3.5 text-sm transition-colors ${
-                                  isActive
-                                    ? "bg-overlay-strong text-foreground"
-                                    : "text-subtle hover:bg-overlay hover:text-foreground"
-                                }`}
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute left-6 top-1/2 h-px w-3 -translate-y-1/2 bg-border"
-                                />
-                                <Icon className="h-3.5 w-3.5" />
-                                {child.label}
-                              </a>
-                            );
-                          })}
-                        </div>
+                      <div className="ml-5.5 flex flex-col gap-0.5 border-l border-border pl-3.5">
+                        {item.children.map((child) => {
+                          const isActive = child.href === pathname;
+                          const Icon = child.icon;
+                          return (
+                            <a
+                              key={child.label}
+                              href={child.href}
+                              onClick={onNavigate}
+                              className={`relative flex items-center gap-2.5 rounded-xl py-2 pr-3.5 text-sm transition-colors ${
+                                isActive
+                                  ? "bg-overlay-strong text-foreground"
+                                  : "text-subtle hover:bg-overlay hover:text-foreground"
+                              }`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="absolute -left-3.5 top-1/2 h-px w-3.5 -translate-y-1/2 bg-border"
+                              />
+                              <Icon className="h-3.5 w-3.5 ml-2" />
+                              {child.label}
+                            </a>
+                          );
+                        })}
                       </div>
                     </motion.div>
                   )}
@@ -218,7 +219,7 @@ type SidebarProps = {
 export function Sidebar({ open, onClose }: SidebarProps) {
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-border bg-surface-2 p-5 lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-border bg-surface-2 lg:flex">
         <SidebarContent />
       </aside>
 
@@ -233,7 +234,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
               onClick={onClose}
             />
             <motion.aside
-              className="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col border-r border-border bg-surface-2 p-5"
+              className="absolute inset-y-0 left-0 flex w-80 max-w-[85vw] flex-col border-r border-border bg-surface-2"
               initial={{ x: -320 }}
               animate={{ x: 0 }}
               exit={{ x: -320 }}
@@ -243,7 +244,7 @@ export function Sidebar({ open, onClose }: SidebarProps) {
                 type="button"
                 onClick={onClose}
                 aria-label="Cerrar menú"
-                className="absolute right-4 top-5 grid h-9 w-9 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:text-foreground"
+                className="absolute right-4 top-4 grid h-9 w-9 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:text-foreground"
               >
                 <X className="h-4 w-4" />
               </button>

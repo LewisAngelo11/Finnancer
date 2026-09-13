@@ -10,14 +10,14 @@ const plans = [
     name: "Emprendedor",
     price: "$0",
     period: "/mes",
-    description: "Para autónomos y negocios que empiezan.",
+    description: "Para organizar tus finanzas o empezar con tu negocio.",
     cta: "Empezar gratis",
     highlighted: false,
     features: [
       "Hasta 20 facturas mensuales",
-      "Conciliación asistida",
+      "Conciliación manual y asistida",
       "Reporte de flujo de caja",
-      "1 usuario",
+      "2 Espacios Financieros",
       "Soporte por email",
     ],
   },
@@ -25,15 +25,15 @@ const plans = [
     name: "Profesional",
     price: "$699",
     period: "/mes",
-    description: "Para pymes que quieren cerrar rápido y sin errores.",
+    description: "Para negocios que necesitan más herramientas y automatización.",
     cta: "Prueba 14 días gratis",
     highlighted: true,
     features: [
-      "Facturas ilimitados",
-      "Conciliación automática",
+      "Facturas ilimitadas",
+      "Conciliación manual, asistida y automática",
       "Automatizaciones avanzadas",
       "Declaraciones de impuestos",
-      "5 usuarios incluidos",
+      "Hasta 5 Espacios Financieros",
       "Soporte prioritario",
     ],
   },
@@ -50,7 +50,7 @@ const plans = [
       "API y integraciones a medida",
       "Cierres multicuenta y multientidad",
       "Gestor de cuenta dedicado",
-      "SLA con disponibilidad 99.99%",
+      "Consulta las condiciones de disponibilidad",
     ],
   },
 ];
@@ -73,8 +73,8 @@ export function Pricing({
             Planes simples, sin sorpresas
           </h2>
           <p className="mt-5 text-lg text-neutral-400">
-            Empieza gratis y escala cuando tu negocio lo pida. Sin permanencia,
-            cancela cuando quieras.
+            Elige el plan que se adapte a tus necesidades. Puedes comenzar con
+            Emprendedor o probar Profesional durante 14 días.
           </p>
         </div>
 
@@ -91,7 +91,7 @@ export function Pricing({
               >
               {plan.highlighted && (
                 <span className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-black">
-                  Popular
+                  Profesional
                 </span>
               )}
               <h3 className="text-lg font-semibold">{plan.name}</h3>
@@ -157,7 +157,7 @@ export function Pricing({
                         : "border border-white/15 text-white hover:bg-white/5"
                     }`}
                   >
-                    Ir al Dashboard
+                    Ir al panel
                   </Link>
                 ) : (
                   <button
@@ -178,11 +178,11 @@ export function Pricing({
         </div>
 
         <p className="mt-12 text-center text-sm text-neutral-500">
-          ¿Necesitas facturación electrónica o un país específico?{" "}
+          ¿Tienes dudas sobre el alcance de los planes?{" "}
           <a href="#" className="font-medium text-white underline underline-offset-4 hover:text-primary">
             Escríbenos
           </a>{" "}
-          y te lo contamos.
+          para conocer los detalles.
         </p>
       </div>
     </section>

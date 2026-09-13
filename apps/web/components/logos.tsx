@@ -1,4 +1,4 @@
-const companies = ["Nordev", "Pilgrim", "Kitea", "Batch", "Zentin", "Verto", "Neoma", "Atrivio"];
+const companies = ["Finanzas personales", "Independientes", "Pequeños negocios", "Empresas"];
 
 function LogoRow() {
   return (
@@ -23,7 +23,7 @@ export function Logos() {
     <section className="relative border-y border-white/5 py-16 sm:py-20">
       <div className="mx-auto w-[min(1120px,calc(100%-2rem))]">
         <p className="mb-8 text-center text-sm font-medium uppercase tracking-widest text-neutral-500">
-          Equipos financieros en empresas como
+          Para lo personal, tu negocio o ambos
         </p>
         <div className="relative overflow-hidden mask-[linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]">
           <div className="animate-marquee flex w-max">

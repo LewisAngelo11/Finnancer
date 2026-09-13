@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, LogIn, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, LogIn, Wallet } from "lucide-react";
 import Link from "next/link";
 import { DashboardMockup } from "./dashboard-mockup";
 import { type ModalOrigin } from "./auth-modal-shell";
@@ -23,15 +23,15 @@ export function Hero({
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
             </span>
-            Nuevo · Cierre fiscal 2025 automatizado
+            Finanzas personales y de negocio
           </span>
           <h1 className="animate-fade-up delay-100 max-w-3xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
-            Tu contabilidad al día,{" "}
-            <span className="text-gradient">sin fricción</span>.
+            Tus finanzas,{" "}
+            <span className="text-gradient">en un solo lugar</span>.
           </h1>
           <p className="animate-fade-up delay-200 mt-6 max-w-xl text-lg text-neutral-400">
-            Finnancer centraliza facturación, gastos, impuestos y reportes en una
-            sola plataforma pensada para equipos financieros modernos.
+            Organiza tus ingresos, gastos y cuentas, y lleva la contabilidad de tu
+            negocio con una experiencia clara y fácil de entender.
           </p>
           <div className="animate-fade-up delay-300 mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
             {hasSession ? (
@@ -39,7 +39,7 @@ export function Hero({
                 href="/app"
                 className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-black sm:w-auto"
               >
-                Ir al Dashboard
+                Ir al panel
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
             ) : (
@@ -74,21 +74,21 @@ export function Hero({
 
           <div className="animate-float-slow glass-card absolute -left-4 bottom-16 hidden items-center gap-3 rounded-2xl px-4 py-3 shadow-xl md:flex lg:-left-16">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white">
-              <TrendingUp className="h-5 w-5" />
+              <ArrowLeftRight className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-foreground">+21.7% margen</p>
-              <p className="text-xs text-muted-foreground">este trimestre</p>
+              <p className="text-sm font-semibold text-foreground">Ingresos y gastos</p>
+              <p className="text-xs text-muted-foreground">Tu dinero organizado</p>
             </div>
           </div>
 
           <div className="animate-float-slow glass-card absolute -right-4 -top-10 hidden items-center gap-3 rounded-2xl px-4 py-3 shadow-xl md:flex lg:-right-16">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/15 text-primary">
-              <Sparkles className="h-5 w-5" />
+              <Wallet className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-sm font-semibold text-foreground">IVAs conciliados</p>
-              <p className="text-xs text-muted-foreground">reporte listo · hace 2 min</p>
+              <p className="text-sm font-semibold text-foreground">Tus cuentas</p>
+              <p className="text-xs text-muted-foreground">Una visión más clara</p>
             </div>
           </div>
         </div>

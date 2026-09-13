@@ -37,7 +37,7 @@ export function DashboardMockup() {
           <span className="h-3 w-3 rounded-full bg-[#febc2e]" />
           <span className="h-3 w-3 rounded-full bg-[#28c840]" />
           <span className="ml-2 text-[11px] text-neutral-500 sm:ml-3">
-            Finnancer · Resumen financiero
+            Finnancer · Datos de ejemplo
           </span>
         </div>
         <div className="flex flex-col sm:flex-row">

@@ -27,8 +27,8 @@ export function Footer() {
           <div>
             <Logo />
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-neutral-500">
-              La plataforma contable moderna para equipos financieros que quieren
-              cerrar rápido y sin fricción.
+              Gestión financiera y contable para personas y negocios.
+              Organiza tu dinero y entiende mejor tus finanzas.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
@@ -56,10 +56,10 @@ export function Footer() {
 
         <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 sm:flex-row">
           <p className="text-xs text-neutral-500">
-            © {new Date().getFullYear()} Finnancer · Software contable SaaS.
+            © {new Date().getFullYear()} Finnancer · Gestión financiera y contable.
           </p>
           <p className="text-xs text-neutral-500">
-            Hecho con precisión para equipos financieros.
+            Para tus finanzas personales, tu negocio o ambos.
           </p>
         </div>
       </div>

@@ -1,10 +1,10 @@
 import {
   BarChart3,
-  FileText,
-  Landmark,
+  ArrowLeftRight,
+  BookOpen,
+  FileCheck2,
   Receipt,
-  ShieldCheck,
-  Zap,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -17,39 +17,39 @@ type Feature = {
 const features: Feature[] = [
   {
     icon: Receipt,
-    title: "Facturación inteligente",
+    title: "Facturación",
     description:
-      "Crea y envía facturas en segundos con numeración automática, vencimientos e integración con pasarelas de pago.",
+      "Organiza las facturas de tu negocio y consulta la información de tus documentos de facturación.",
+  },
+  {
+    icon: ArrowLeftRight,
+    title: "Ingresos y gastos",
+    description:
+      "Registra tus ingresos y gastos, consulta tus movimientos y entiende de dónde viene y a dónde va tu dinero.",
   },
   {
     icon: BarChart3,
-    title: "Reportes en tiempo real",
+    title: "Información financiera y fiscal",
     description:
-      "Estado de resultados, balance general y flujo de caja actualizados al instante. Olvídate de hojas de cálculo a medio hacer.",
+      "Consulta tus reportes y organiza la información fiscal de tu negocio para dar seguimiento a tus impuestos.",
   },
   {
-    icon: Landmark,
-    title: "Gestión de impuestos",
-    description:
-      "IVA, retenciones y declaraciones calculadas automáticamente según la normativa vigente de tu país.",
-  },
-  {
-    icon: FileText,
+    icon: FileCheck2,
     title: "Conciliación bancaria",
     description:
-      "Conecta tus cuentas y deja que Finnancer cruce cada movimiento con tus registros de forma automática.",
+      "Compara tus movimientos bancarios con tus registros. Conciliación manual y asistida en Emprendedor; también automática en Profesional.",
   },
   {
-    icon: ShieldCheck,
-    title: "Control de accesos",
+    icon: Wallet,
+    title: "Cuentas financieras",
     description:
-      "Roles y permisos granulares para que cada persona vea solo lo que necesita, con trazabilidad total.",
+      "Organiza tus cuentas bancarias, efectivo y otras cuentas financieras para dar seguimiento a tu dinero.",
   },
   {
-    icon: Zap,
-    title: "Automatizaciones",
+    icon: BookOpen,
+    title: "Contabilidad",
     description:
-      "Reglas para clasificar gastos, recordatorios de cobro y cierres contables sin intervención manual.",
+      "Accede a asientos contables, libros y plan de cuentas cuando necesites trabajar con más detalle.",
   },
 ];
 
@@ -65,11 +65,11 @@ export function Features() {
             Funcionalidades
           </span>
           <h2 className="mt-5 font-display text-3xl font-bold tracking-tight text-foreground sm:text-5xl">
-            Todo tu sistema contable, en un solo lugar
+            Herramientas para entender tus finanzas
           </h2>
           <p className="mt-5 text-lg text-muted-foreground">
-            Herramientas de nivel profesional que se sienten como una
-            aplicación moderna, no como un software de los años 90.
+            Empieza por organizar tu dinero y accede a herramientas contables
+            más detalladas cuando las necesites.
           </p>
         </div>
 

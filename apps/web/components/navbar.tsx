@@ -49,7 +49,7 @@ export function Navbar({ hasSession }: { hasSession: boolean }) {
                 href="/app"
                 className="btn-glow group flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-semibold text-black"
               >
-                Ir al Dashboard
+                Ir al panel
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
             ) : (

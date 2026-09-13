@@ -1,26 +1,26 @@
-import { CalendarClock, Plug2, Rocket } from "lucide-react";
+import { ChartNoAxesCombined, ClipboardList, UserRound } from "lucide-react";
 
 const steps = [
   {
-    icon: Rocket,
+    icon: UserRound,
     step: "Paso 1",
-    title: "Conecta tu negocio",
+    title: "Cuéntanos sobre ti",
     description:
-      "Crea tu cuenta y vincula tus cuentas bancarias, tarjetas y plataformas de cobro en menos de 10 minutos.",
+      "Crea tu cuenta y elige qué quieres organizar: tus finanzas personales, las de tu negocio o ambas.",
   },
   {
-    icon: Plug2,
+    icon: ClipboardList,
     step: "Paso 2",
-    title: "Deja que todo fluya",
+    title: "Organiza tu información",
     description:
-      "Finnancer clasifica tus gastos, concilia movimientos y genera facturación de forma automática.",
+      "Comienza a registrar tus cuentas, ingresos y gastos para reunir tu información financiera en un solo lugar.",
   },
   {
-    icon: CalendarClock,
+    icon: ChartNoAxesCombined,
     step: "Paso 3",
-    title: "Cierra con confianza",
+    title: "Da seguimiento a tu dinero",
     description:
-      "Revisa reportes en tiempo real y envía tus declaraciones con un clic. Cero sorpresas en la auditoría.",
+      "Consulta tus movimientos, revisa tus cuentas y utiliza las herramientas que necesitas para entender tus finanzas.",
   },
 ];
 
@@ -36,8 +36,8 @@ export function HowItWorks() {
             En marcha en 3 pasos
           </h2>
           <p className="mt-5 text-lg text-muted-foreground">
-            Sin implementaciones eternas ni consultoría. Tu equipo contable
-            empieza a ahorrar horas desde el primer día.
+            Una experiencia que parte de lo que necesitas organizar,
+            con preguntas sencillas para ayudarte a comenzar.
           </p>
         </div>
 

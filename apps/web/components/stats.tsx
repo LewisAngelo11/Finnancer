@@ -1,8 +1,8 @@
 const stats = [
-  { value: "98%", label: "tareas repetitivas automatizadas" },
-  { value: "4.2h", label: "ahorradas por semana por contador" },
-  { value: "99.99%", label: "de disponibilidad garantizada", accent: true },
-  { value: "0", label: "errores de cálculo por cierre" },
+  { value: "Organiza", label: "tus ingresos y gastos" },
+  { value: "Consulta", label: "tus cuentas y movimientos" },
+  { value: "Concilia", label: "tus movimientos bancarios y registros", accent: true },
+  { value: "Entiende", label: "tu situación financiera" },
 ];
 
 export function Stats() {

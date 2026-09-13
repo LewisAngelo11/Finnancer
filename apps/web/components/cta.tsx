@@ -12,15 +12,15 @@ export function CTA({ hasSession }: { hasSession: boolean }) {
               Empieza hoy mismo
             </span>
             <h2 className="mx-auto max-w-2xl font-display text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
-              Deja de pelear con tu contabilidad.{" "}
+              Empieza a poner tus finanzas{" "}
               <span className="relative inline-block whitespace-nowrap">
-                Piloto automático
+                en orden.
                 <span className="absolute inset-x-0 -bottom-1 h-1 rounded-full bg-primary" />
               </span>
             </h2>
             <p className="mx-auto mt-6 max-w-xl text-lg text-neutral-500">
-              Únete a más de 2.400 equipos financieros que cerraron su año fiscal
-              con Finnancer. Gratis para siempre, sin tarjeta de crédito.
+              Elige qué quieres organizar y encuentra las herramientas
+              que necesitas para tus finanzas personales o tu negocio.
             </p>
             <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
               {hasSession ? (
@@ -28,7 +28,7 @@ export function CTA({ hasSession }: { hasSession: boolean }) {
                   href="/app"
                   className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-black px-8 py-4 font-semibold text-white sm:w-auto"
                 >
-                  Ir al Dashboard
+                  Ir al panel
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </Link>
               ) : (
@@ -48,7 +48,7 @@ export function CTA({ hasSession }: { hasSession: boolean }) {
               </a>
             </div>
             <p className="mt-6 text-xs text-neutral-400">
-              14 días de prueba en el plan Profesional · Configuración en 10 min
+              14 días de prueba en el plan Profesional
             </p>
           </div>
         </div>

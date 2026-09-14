@@ -2,6 +2,8 @@
 
 > Este archivo proporciona contexto de producto, negocio, UX y arquitectura conceptual para agentes de IA que trabajen en el proyecto Finnancer.
 >
+> Última actualización: 13 de septiembre de 2026. Distinguir siempre entre contenido comercial, decisiones de producto y funcionalidades implementadas.
+>
 > **IMPORTANTE:** Antes de modificar, crear o eliminar funcionalidades, leer este archivo. No asumir que Finnancer funciona como un ERP tradicional, un software exclusivo para contadores o una aplicación genérica de finanzas.
 
 ---
@@ -155,6 +157,30 @@ No convertir el onboarding en un formulario enorme.
 
 El objetivo es obtener suficiente contexto para adaptar la experiencia y recomendar un plan, no recopilar toda la información empresarial desde el primer momento.
 
+## Persistencia y personalización: trabajo por etapas
+
+Las respuestas también servirán para proponer una configuración inicial del Panel.
+La intención es permitir cambiar los KPI visibles desde Ajustes y explicar al usuario
+que la selección inicial se basa en lo que respondió al comenzar. No eliminar los
+indicadores existentes ni inventar métricas de ahorro o proyecciones.
+
+Esto todavía está pendiente de implementación. Actualmente las respuestas viven en
+el estado del componente y al finalizar solo se guarda el plan en `localStorage`.
+No confundir ese almacenamiento local con haber persistido el onboarding en la cuenta.
+
+Se preparó la migración `supabase/migrations/20260912000100_create_user_onboarding.sql`:
+
+* Relaciona un registro por usuario con `auth.users.id`.
+* Guarda respuestas, plan recomendado, plan elegido, versión del cuestionario y fechas.
+* Solo admite cuestionarios completos y valida las preguntas condicionales.
+* Incluye políticas RLS para que cada usuario acceda únicamente a su registro.
+* No activa suscripciones ni concede permisos por el plan elegido.
+
+El usuario se encarga de aplicar las migraciones. No asumir que una migración local
+ya está aplicada en Supabase; su aplicación remota no está confirmada en este contexto.
+El formulario aún no está conectado a esa tabla. La configuración de KPI y las
+redirecciones por onboarding completado se abordarán después.
+
 ---
 
 # 5. Recomendación de planes
@@ -183,6 +209,55 @@ Actualmente existe la posibilidad de:
 
 No eliminar esta libertad de elección sin una decisión explícita de producto.
 
+## Características anunciadas y límites pendientes de implementación
+
+Las tarjetas de la landing (`apps/web/components/pricing.tsx`) y del onboarding
+(`apps/web/lib/recommend-plan.ts`) deben mantener las mismas características y
+descripciones para Emprendedor y Profesional.
+
+**Emprendedor** anuncia actualmente:
+
+* $0 al mes.
+* Hasta 20 facturas mensuales.
+* Conciliación manual y asistida; no automática.
+* Reporte de flujo de caja.
+* 2 espacios financieros.
+* Soporte por email.
+
+**Profesional** anuncia actualmente:
+
+* $699 al mes; el onboarding indica MXN.
+* Prueba de 14 días.
+* Facturas ilimitadas.
+* Conciliación manual, asistida y automática.
+* Automatizaciones avanzadas.
+* Declaraciones de impuestos.
+* Hasta 5 espacios financieros.
+* Soporte prioritario.
+
+Los espacios financieros sustituyeron a “1 usuario” y “5 usuarios incluidos” en
+estas tarjetas. Su creación y sus límites todavía no están implementados. El texto
+actual de las tarjetas no lleva “Próximamente”; esto no demuestra disponibilidad.
+
+La landing conserva una tercera tarjeta **Empresa**, con precio “A medida”. Su
+alcance y condiciones siguen pendientes de definición; no participa en la
+recomendación del onboarding. Las prestaciones que aparecen en esa tarjeta no
+deben tomarse como autorización para construirlas ni como evidencia de que existen.
+
+Los precios y demás condiciones conservadas en la UI no sustituyen una definición
+de facturación, suscripciones, soporte o límites aplicados por el backend.
+
+## Espacios financieros: concepto acordado
+
+Un espacio representa las finanzas personales o las de un negocio. Ejemplos:
+“Mis Finanzas Personales” y “Luis Companies”. No confundirlo con una cuenta bancaria.
+
+La idea es que una persona pueda gestionar varios espacios desde su cuenta y que
+cada espacio mantenga separada su información financiera. El modelo definitivo de
+espacios y suscripciones está pendiente. Las invitaciones a colaboradores serán
+una funcionalidad posterior e independiente del límite de espacios. No asumir
+todavía roles, cupos de invitados ni si el propietario cuenta dentro de esos cupos.
+
 ---
 
 # 6. Modelo mental de navegación
@@ -201,6 +276,8 @@ Transacciones
 Facturación
 
 Cuentas
+├── Mis Cuentas
+└── Conciliación Bancaria
 
 Contactos
 
@@ -306,6 +383,17 @@ Cuentas
 Plan de cuentas
 → estructura de cuentas contables.
 ```
+
+Cuentas utiliza el mismo menú desplegable del Sidebar que las otras áreas:
+
+* Mis Cuentas: `/app/cuentas`.
+* Conciliación Bancaria: `/app/cuentas/conciliacion-bancaria`.
+
+Se decidió conservar “Cuentas” porque incluye efectivo y otras cuentas financieras,
+además de bancos. La conciliación compara movimientos bancarios con los registros
+de Finnancer. Emprendedor contempla las modalidades manual y asistida; Profesional
+añade la automática. El alcance operativo de cada modalidad sigue por definir.
+Tener un enlace en el Sidebar no significa que su página o lógica estén implementadas.
 
 ---
 
@@ -534,11 +622,19 @@ No asumir que una tecnología adicional es necesaria sin revisar primero el proy
 
 No introducir dependencias nuevas si la funcionalidad puede implementarse razonablemente con las herramientas existentes.
 
+Supabase Auth administra actualmente las identidades en `auth.users`. Las tablas
+propias de la aplicación pueden relacionarse con ese identificador sin duplicar
+contraseñas. El esquema `packages/database/prisma/schema.prisma` es un **borrador**,
+confirmado como provisional por el usuario; no es el modelo definitivo ni prueba
+que esas tablas existan en Supabase. No aplicarlo completo por iniciativa del agente.
+
 ---
 
 # 22. Diseño visual
 
-Finnancer utiliza una interfaz predominantemente clara/light.
+La landing alterna secciones oscuras y claras. La app dispone de temas light y dark,
+y el onboarding utiliza una presentación clara. Respetar el tema y los estilos del
+componente existente; no imponer una apariencia distinta por iniciativa del agente.
 
 La dirección visual busca:
 
@@ -550,26 +646,55 @@ La dirección visual busca:
 * Interacciones discretas.
 * Animaciones con propósito.
 
-La interfaz no debe transformarse a dark mode por iniciativa del agente.
+Los componentes personalizados deben adaptarse a los tokens del tema actual.
 
 ---
 
 # 23. Paleta de referencia
 
-Paleta de azul utilizada como referencia para Finnancer:
-
-```text
-#006eff
-#0058cc
-#00449e
-#003a82
-#06326d
-#041f48
-```
-
-La interfaz actual también utiliza tonos neutros y fondos claros.
+Los estilos actuales de `apps/web/app/globals.css` utilizan el acento primario
+`#46E24D`, tonos neutros y variables para los temas claro y oscuro. La anterior
+referencia azul de este documento ya no describe la implementación actual.
 
 No cambiar globalmente la identidad visual por iniciativa propia.
+
+## Contenido y estructura de la landing
+
+El mensaje principal actual es **“Tus finanzas, en un solo lugar”**, con el enfoque
+“Finanzas personales y de negocio”. La descripción presenta ingresos, gastos,
+cuentas y contabilidad con una experiencia clara y fácil de entender.
+
+La actualización fue editorial: se conservaron la estructura, el orden de las
+secciones, la composición visual y los comportamientos. Los iconos de las tarjetas
+se ajustaron para corresponder a su contenido.
+
+Estructura actual en `apps/web/components/landing.tsx`:
+
+1. Navbar.
+2. Hero y mockup del Panel.
+3. Franja animada de públicos: finanzas personales, independientes, pequeños negocios y empresas.
+4. Seis tarjetas: Facturación, Ingresos y gastos, Información financiera y fiscal,
+   Conciliación bancaria, Cuentas financieras y Contabilidad.
+5. Cuatro mensajes: Organiza, Consulta, Concilia y Entiende.
+6. Cómo funciona: Cuéntanos sobre ti, Organiza tu información y Da seguimiento a tu dinero.
+7. Precios.
+8. Llamada a la acción: “Empieza a poner tus finanzas en orden”.
+9. Footer.
+
+La franja de públicos sustituyó a supuestas empresas clientes. Los cuatro mensajes
+sustituyeron cifras de automatización, ahorro de tiempo, disponibilidad y cero
+errores que no tenían respaldo. El mockup se identifica como “Datos de ejemplo”.
+
+No reintroducir promesas de cierre fiscal automático, declaraciones con un clic,
+compatibilidad fiscal con cualquier país, configuración en diez minutos, miles de
+clientes o automatización total sin una decisión y evidencia que las sustenten.
+No presentar los valores ilustrativos del mockup como resultados de clientes.
+
+Todavía hay condiciones comerciales y enlaces de ejemplo pendientes de concretar,
+incluidos varios `href="#"`. No inferir que existen API pública, integraciones,
+servicios de demo o recursos de ayuda por una mención o un enlace en la landing.
+`faq.tsx` existe, pero no se renderiza en `Landing`; sus textos antiguos no son una
+fuente de capacidades confirmadas ni deben publicarse sin revisión.
 
 ---
 

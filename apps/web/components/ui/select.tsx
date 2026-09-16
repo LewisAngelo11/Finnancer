@@ -250,27 +250,38 @@ export function Select({
             role="listbox"
             aria-label={label}
             initial={{
+              height: 0,
               opacity: 0,
-              scaleY: 0.50,
             }}
             animate={{
+              height: "auto",
               opacity: 1,
-              scaleY: 1,
+            }}
+            exit={{
+              height: 0,
+              opacity: 0,
             }}
             transition={{
-              duration: 0.4,
-              ease: [0.16, 1, 0.4, 1],
-            }}
-            style={{
-              transformOrigin: "top",
+              height: {
+                duration: 0.55,
+                ease: [0.16, 1, 0.3, 1],
+              },
+              opacity: {
+                duration: 0.2,
+                ease: "easeOut",
+              },
             }}
             className="
               absolute left-0 top-0 z-50
-              max-h-80 w-full min-w-44
-              overflow-y-auto rounded-xl
+              w-full min-w-44
+              overflow-hidden
+              rounded-xl
               border border-border
-              bg-surface/80 p-1.5 whitespace-nowrap
-              shadow-xl backdrop-blur-md
+              bg-surface/80
+              p-1.5
+              whitespace-nowrap
+              shadow-xl
+              backdrop-blur-md
             "
           >
             {options.map((option, index) => {
@@ -278,12 +289,18 @@ export function Select({
               const isSelected = option.value === value;
 
               return (
-                <div
+                <motion.div
                   key={option.value}
                   id={`${listId}-${index}`}
                   role="option"
                   aria-selected={isSelected}
                   onPointerMove={() => setActiveIndex(index)}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{
+                    duration: 0.2,
+                    delay: index * 0.015,
+                  }}
                   onMouseDown={(event) => {
                     event.preventDefault();
                   }}
@@ -304,7 +321,7 @@ export function Select({
                   {isSelected && (
                     <Check className="h-4 w-4 shrink-0" />
                   )}
-                </div>
+                </motion.div>
               );
             })}
           </motion.div>

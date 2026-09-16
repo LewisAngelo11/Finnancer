@@ -83,6 +83,14 @@ body {
   background: color-mix(in oklab, var(--primary) 30%, transparent);
 }
 
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* ---------- Decorative helpers ---------- */
 
 .bg-grid-dark,

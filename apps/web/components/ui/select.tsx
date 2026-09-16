@@ -273,12 +273,12 @@ export function Select({
             }}
             className="
               absolute left-0 top-0 z-50
-              w-full min-w-44
-              overflow-hidden
+              w-full min-w-44 max-h-60
+              overflow-y-auto
               rounded-xl
               border border-border
               bg-surface/80
-              p-1.5
+              p-1.5 scrollbar-hidden
               whitespace-nowrap
               shadow-xl
               backdrop-blur-md

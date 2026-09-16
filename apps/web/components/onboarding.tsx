@@ -311,14 +311,34 @@ export function Onboarding() {
   const reasonSentence =
     scope !== null ? buildReason(scope, businessDetail, teamSize) : "";
 
-  const handleFinalize = (plan: Plan) => {
+  const handleFinalize = async (plan: Plan) => {
     if (finalizing) return;
-    try {
-      localStorage.setItem("finnancer-plan", plan);
-    } catch {
-      /* ignore */
-    }
+
+    if (scope === null || recommended === null) return;
+
     setFinalizing(true);
+
+    try {
+      const response = await fetch("/api/onboarding", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scope,
+          personalDetail,
+          businessDetail,
+          teamSize,
+          recommendedPlan: recommended,
+          selectedPlan: plan,
+        }),
+      });
+
+      if (!response.ok) throw new Error("No se pudo enviar el onboarding.");
+
+    } catch {
+      setFinalizing(false);
+      return;
+    }
+
     markSessionActive();
     router.replace("/app");
   };

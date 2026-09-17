@@ -77,14 +77,19 @@ No eliminar ni cambiar esta lógica sin una razón explícita de producto.
 
 # 4. Onboarding
 
-El onboarding está diseñado para tener **3 etapas de contenido**, precedidas por el registro:
+El onboarding está diseñado para tener **4 etapas de contenido**, después del registro:
 
-1. Crear cuenta / Registro.
-2. Sobre ti.
-3. Sobre tu negocio/finanzas.
-4. Casi listo / recomendación de plan.
+1. Sobre ti.
+2. Sobre tu negocio/finanzas.
+3. Casi listo / recomendación de plan.
+4. Creación del primer espacio financiero.
 
-Aunque visualmente se muestran cuatro pasos, el registro ocurre antes del componente principal de preguntas.
+El registro ocurre antes del componente y no forma parte del indicador visual del onboarding.
+
+Después de elegir un plan, la UI solicita el nombre del primer espacio financiero y
+muestra el límite del plan seleccionado: 2 espacios para Emprendedor y 5 para
+Profesional. Por ahora este paso es únicamente visual: el nombre no se persiste ni
+crea una organización o membresía en la base de datos.
 
 El onboarding actual utiliza estas preguntas:
 
@@ -220,8 +225,9 @@ descripciones para Emprendedor y Profesional.
 * $0 al mes.
 * Hasta 20 facturas mensuales.
 * Conciliación manual y asistida; no automática.
-* Reporte de flujo de caja.
+<!-- * Reporte de flujo de caja. -->
 * 2 espacios financieros.
+* Hasta 5 invitados en total.
 * Soporte por email.
 
 **Profesional** anuncia actualmente:
@@ -231,13 +237,21 @@ descripciones para Emprendedor y Profesional.
 * Facturas ilimitadas.
 * Conciliación manual, asistida y automática.
 * Automatizaciones avanzadas.
-* Declaraciones de impuestos.
+<!-- * Declaraciones de impuestos. -->
 * Hasta 5 espacios financieros.
+* Hasta 15 invitados en total.
 * Soporte prioritario.
 
 Los espacios financieros sustituyeron a “1 usuario” y “5 usuarios incluidos” en
 estas tarjetas. Su creación y sus límites todavía no están implementados. El texto
 actual de las tarjetas no lleva “Próximamente”; esto no demuestra disponibilidad.
+
+Las tarjetas también anuncian los límites de invitados indicados arriba. Las
+funcionalidades “Reporte de flujo de caja” de Emprendedor y “Declaraciones de
+impuestos” de Profesional se conservan comentadas y ocultas por ahora.
+Las invitaciones y la aplicación de estos límites todavía están pendientes de implementación.
+Se conservan las opciones de tamaño del equipo del onboarding: Solo yo, 2–5,
+6–10 y +10.
 
 La landing conserva una tercera tarjeta **Empresa**, con precio “A medida”. Su
 alcance y condiciones siguen pendientes de definición; no participa en la
@@ -253,10 +267,16 @@ Un espacio representa las finanzas personales o las de un negocio. Ejemplos:
 “Mis Finanzas Personales” y “Luis Companies”. No confundirlo con una cuenta bancaria.
 
 La idea es que una persona pueda gestionar varios espacios desde su cuenta y que
-cada espacio mantenga separada su información financiera. El modelo definitivo de
-espacios y suscripciones está pendiente. Las invitaciones a colaboradores serán
-una funcionalidad posterior e independiente del límite de espacios. No asumir
-todavía roles, cupos de invitados ni si el propietario cuenta dentro de esos cupos.
+cada espacio mantenga separada su información financiera. La migración local
+`supabase/migrations/20260916000100_create_financial_spaces.sql` prepara las tablas
+`financial_spaces` y `financial_space_memberships`; no asumir que ya fue aplicada
+en Supabase. Los espacios pueden ser `personal` o `business`, y las membresías usan
+los roles fijos `owner`, `admin`, `member` y `viewer`.
+
+La migración también prepara el RPC transaccional `create_financial_space`, que
+crea el espacio y la membresía inicial `owner` para el usuario autenticado. El
+formulario todavía no llama a ese RPC. Las invitaciones, cambios de rol,
+suscripciones y aplicación real de límites siguen pendientes.
 
 ---
 

@@ -52,3 +52,40 @@ roles, aplica la migración y verifica validaciones, aislamiento entre usuarios,
 acceso anónimo, fechas y cascada. No ejecutar ese archivo de pruebas en Supabase.
 No prueba la integración HTTP ni la sesión real de Supabase; eso corresponde al
 siguiente paso, conectar el formulario.
+
+# Espacios financieros y membresías
+
+La migración `migrations/20260916000100_create_financial_spaces.sql` crea:
+
+- Los enums `financial_space_type` (`personal`, `business`) y
+  `financial_space_role` (`owner`, `admin`, `member`, `viewer`).
+- Las tablas `financial_spaces` y `financial_space_memberships`.
+- Restricciones para nombres, moneda base y una sola membresía por usuario y espacio.
+- Triggers para mantener `updated_at`.
+- Políticas RLS y funciones auxiliares para consultar membresías sin recursión.
+- La función transaccional `create_financial_space`, que crea un espacio y la
+  membresía `owner` del usuario autenticado en una sola operación.
+
+Aplicar esta migración después de la migración de onboarding. No crea espacios para
+usuarios existentes ni conecta todavía el formulario. Tampoco activa planes ni
+aplica límites de espacios o invitados; esos límites dependerán del futuro modelo
+de suscripciones.
+
+La creación desde la aplicación se realizará mediante un RPC equivalente a:
+
+```ts
+supabase.rpc("create_financial_space", {
+  space_name: "Luis Companies",
+  space_type: "business",
+  space_currency: "MXN",
+});
+```
+
+El usuario autenticado solo puede consultar espacios y membresías a los que
+pertenece. Un `owner` o `admin` puede actualizar los datos editables del espacio.
+La migración solo permite insertar directamente la membresía inicial del creador;
+las invitaciones, cambios de rol y eliminación de miembros se añadirán con su flujo
+y políticas correspondientes.
+
+`tests/financial_spaces.sql` valida la migración sobre una base PostgreSQL vacía y
+desechable. No ejecutar ese archivo de pruebas en Supabase.

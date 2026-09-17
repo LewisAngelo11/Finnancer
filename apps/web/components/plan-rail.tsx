@@ -7,8 +7,13 @@ export function PlanRail({ children }: { children: ReactNode }) {
   const railRef = useRef<HTMLDivElement>(null);
 
   const scrollBy = (direction: number) => {
-    railRef.current?.scrollBy({
-      left: direction * railRef.current.clientWidth * 0.9,
+    const rail = railRef.current;
+    const card = rail?.firstElementChild;
+    if (!rail || !card) return;
+
+    const gap = Number.parseFloat(getComputedStyle(rail).columnGap) || 0;
+    rail.scrollBy({
+      left: direction * (card.getBoundingClientRect().width + gap),
       behavior: "smooth",
     });
   };
@@ -17,11 +22,11 @@ export function PlanRail({ children }: { children: ReactNode }) {
     <div>
       <div
         ref={railRef}
-        className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 md:pb-0"
+        className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth px-4 pb-2 lg:mx-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:overflow-visible lg:px-0 lg:pb-0"
       >
         {children}
       </div>
-      <div className="mt-8 flex items-center justify-center gap-3 md:hidden">
+      <div className="mt-8 flex items-center justify-center gap-3 lg:hidden">
         <button
           type="button"
           onClick={() => scrollBy(-1)}

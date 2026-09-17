@@ -16,8 +16,9 @@ const plans = [
     features: [
       "Hasta 20 facturas mensuales",
       "Conciliación manual y asistida",
-      "Reporte de flujo de caja",
+      // "Reporte de flujo de caja",
       "2 Espacios Financieros",
+      "Hasta 5 invitados en total",
       "Soporte por email",
     ],
   },
@@ -32,8 +33,9 @@ const plans = [
       "Facturas ilimitadas",
       "Conciliación manual, asistida y automática",
       "Automatizaciones avanzadas",
-      "Declaraciones de impuestos",
+      // "Declaraciones de impuestos",
       "Hasta 5 Espacios Financieros",
+      "Hasta 15 invitados en total",
       "Soporte prioritario",
     ],
   },
@@ -83,7 +85,7 @@ export function Pricing({
             {plans.map((plan) => (
               <div
                 key={plan.name}
-                className={`relative flex min-w-[82%] shrink-0 snap-center flex-col rounded-3xl p-8 md:min-w-0 md:shrink ${
+                className={`relative flex w-full min-w-0 max-w-sm shrink-0 snap-center flex-col rounded-3xl p-8 lg:max-w-none lg:shrink ${
                   plan.highlighted
                     ? "bg-white text-black shadow-[0_40px_90px_-30px_rgb(0_0_0/0.5)] lg:-my-5 lg:py-12"
                     : "border border-white/10 bg-white/3 text-white"

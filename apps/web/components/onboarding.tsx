@@ -12,6 +12,7 @@ import {
   CalendarClock,
   Check,
   Compass,
+  Home,
   Layers,
   Loader2,
   MoreHorizontal,
@@ -169,22 +170,22 @@ function Step({
   status: StepStatus;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+    <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
       {status === "done" ? (
-        <span className="grid h-6 w-6 place-items-center rounded-full bg-primary text-black sm:h-7 sm:w-7">
-          <Check className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={3} />
+        <span className="grid h-5 w-5 place-items-center rounded-full bg-primary text-black sm:h-6 sm:w-6">
+          <Check className="h-3 w-3 sm:h-3.5 sm:w-3.5" strokeWidth={3} />
         </span>
       ) : status === "active" ? (
-        <span className="grid h-6 w-6 place-items-center rounded-full border-2 border-primary bg-primary/10 text-[11px] font-bold text-primary sm:h-7 sm:w-7 sm:text-xs">
+        <span className="grid h-5 w-5 place-items-center rounded-full border-2 border-primary bg-primary/10 text-[10px] font-bold text-primary sm:h-6 sm:w-6 sm:text-[11px]">
           {number}
         </span>
       ) : (
-        <span className="grid h-6 w-6 place-items-center rounded-full border border-neutral-300 text-[11px] font-semibold text-neutral-500 sm:h-7 sm:w-7 sm:text-xs">
+        <span className="grid h-5 w-5 place-items-center rounded-full border border-neutral-300 text-[10px] font-semibold text-neutral-500 sm:h-6 sm:w-6 sm:text-[11px]">
           {number}
         </span>
       )}
       <span
-        className={`hidden whitespace-nowrap text-[11px] font-medium lg:block lg:text-sm ${
+        className={`hidden whitespace-nowrap font-medium lg:block lg:text-xs ${
           status === "upcoming" ? "text-neutral-500" : "text-neutral-900"
         }`}
       >
@@ -245,11 +246,13 @@ function OptionCard({
 
 export function Onboarding() {
   const router = useRouter();
-  const [contentStep, setContentStep] = useState<0 | 1 | 2>(0);
+  const [contentStep, setContentStep] = useState<0 | 1 | 2 | 3>(0);
   const [scope, setScope] = useState<Scope | null>(null);
   const [personalDetail, setPersonalDetail] = useState<number | null>(null);
   const [businessDetail, setBusinessDetail] = useState<number | null>(null);
   const [teamSize, setTeamSize] = useState<number | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+  const [financialSpaceName, setFinancialSpaceName] = useState("");
   const [finalizing, setFinalizing] = useState(false);
 
   const teamQuestionRef = useRef<HTMLDivElement>(null);
@@ -304,6 +307,17 @@ export function Onboarding() {
     window.scrollTo({ top: 0 });
   };
 
+  const goToFinancialSpace = (plan: Plan) => {
+    setSelectedPlan(plan);
+    setContentStep(3);
+    window.scrollTo({ top: 0 });
+  };
+
+  const goBackToPlan = () => {
+    setContentStep(2);
+    window.scrollTo({ top: 0 });
+  };
+
   const recommended =
     scope !== null
       ? recommendPlan({ scope, businessType: businessDetail, teamSize })
@@ -311,10 +325,15 @@ export function Onboarding() {
   const reasonSentence =
     scope !== null ? buildReason(scope, businessDetail, teamSize) : "";
 
-  const handleFinalize = async (plan: Plan) => {
+  const handleFinalize = async () => {
     if (finalizing) return;
 
-    if (scope === null || recommended === null) return;
+    if (
+      scope === null ||
+      recommended === null ||
+      selectedPlan === null ||
+      financialSpaceName.trim() === ""
+    ) return;
 
     setFinalizing(true);
 
@@ -328,7 +347,7 @@ export function Onboarding() {
           businessDetail,
           teamSize,
           recommendedPlan: recommended,
-          selectedPlan: plan,
+          selectedPlan,
         }),
       });
 
@@ -348,7 +367,7 @@ export function Onboarding() {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-120 bg-[radial-gradient(60%_55%_at_50%_0%,rgb(70_226_77/0.13),transparent)]" />
 
       <header className="relative z-10 border-b border-neutral-200 bg-white/70 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.08)] backdrop-blur-sm">
-        <div className="mx-auto flex w-[min(1120px,calc(100%-2rem))] items-center justify-between gap-6 py-4">
+        <div className="mx-auto flex w-[min(1120px,calc(100%-2rem))] items-center justify-between gap-3 py-4 sm:gap-6">
           <Link href="/" className="flex shrink-0 items-center">
             <Image
               src="/logo.png"
@@ -358,51 +377,61 @@ export function Onboarding() {
               priority
               className="h-8 w-auto flex"
             />
-            <span className="hidden md:flex ml-2 text-lg font-bold text-neutral-900">Finnancer</span>
+            <span className="hidden md:flex ml-2 text-md font-bold text-neutral-900">Finnancer</span>
           </Link>
 
-          <nav className="flex items-center gap-1.5 sm:gap-3">
-            {/* Paso 1: Registro */}
-            <Step number="1" label="Registro" status="done" />
-            <span className="h-px w-2 shrink-0 bg-primary sm:w-10" />
-
-            {/* Paso 2: Sobre ti */}
+          <nav className="flex items-center gap-1 sm:gap-2">
+            {/* Paso 1: Sobre ti */}
             <Step
-              number="2"
+              number="1"
               label="Sobre ti"
               status={contentStep === 0 ? "active" : "done"}
             />
             <span
-              className={`h-px w-2 shrink-0 sm:w-10 ${
+              className={`h-px w-1.5 shrink-0 sm:w-6 lg:w-8 ${
                 contentStep >= 1 ? "bg-primary" : "bg-neutral-200"
               }`}
             />
 
-            {/* Paso 3: Sobre tu negocio/finanzas */}
+            {/* Paso 2: Sobre tu negocio/finanzas */}
             <Step
-              number="3"
-              label="Sobre tu negocio/finanzas"
-              status={contentStep === 1 ? "active" : contentStep === 2 ? "done" : "upcoming"}
+              number="2"
+              label="Negocio/Finanzas"
+              status={contentStep === 1 ? "active" : contentStep >= 2 ? "done" : "upcoming"}
             />
             <span
-              className={`h-px w-2 shrink-0 sm:w-10 ${
-                contentStep === 2 ? "bg-primary" : "bg-neutral-200"
+              className={`h-px w-1.5 shrink-0 sm:w-6 lg:w-8 ${
+                contentStep >= 2 ? "bg-primary" : "bg-neutral-200"
               }`}
             />
 
-            {/* Paso 4: Casi listo */}
+            {/* Paso 3: Casi listo */}
+            <Step
+              number="3"
+              label="Casi listo"
+              status={contentStep === 2 ? "active" : contentStep === 3 ? "done" : "upcoming"}
+            />
+            <span
+              className={`h-px w-1.5 shrink-0 sm:w-6 lg:w-8 ${
+                contentStep === 3 ? "bg-primary" : "bg-neutral-200"
+              }`}
+            />
+
+            {/* Paso 4: Espacio financiero */}
             <Step
               number="4"
-              label="Casi listo"
-              status={contentStep === 2 ? "active" : "upcoming"}
+              label="Espacio financiero"
+              status={contentStep === 3 ? "active" : "upcoming"}
             />
           </nav>
 
           <Link
             href="/"
-            className="shrink-0 text-sm text-neutral-500 transition-colors hover:text-neutral-900"
+            aria-label="Ir al inicio"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 sm:flex sm:h-auto sm:w-auto sm:rounded-none sm:bg-transparent sm:text-xs"
           >
-            Ir al inicio
+            <Home className="h-4 w-4 sm:hidden" />
+            <span className="hidden sm:inline">Ir al inicio</span>
           </Link>
         </div>
       </header>
@@ -420,7 +449,7 @@ export function Onboarding() {
               <div className="text-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary">
                   <Sparkles className="h-3 w-3" />
-                  Paso 2 · Sobre ti
+                  Paso 1 · Sobre ti
                 </span>
                 <h1 className="mt-6 font-display text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl">
                   Cuéntanos un poco sobre ti
@@ -478,7 +507,7 @@ export function Onboarding() {
               <div className="mt-6 text-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary">
                   <Sparkles className="h-3 w-3" />
-                  Paso 3 · Sobre tu negocio/finanzas
+                  Paso 2 · Sobre tu negocio/finanzas
                 </span>
                 <h1 className="mt-6 font-display text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl">
                   {step3Heading}
@@ -576,7 +605,7 @@ export function Onboarding() {
                 <ArrowRight className="h-4 w-4" />
               </button>
             </motion.div>
-          ) : recommended ? (
+          ) : contentStep === 2 && recommended ? (
             <motion.div
               key="step-plan"
               initial={{ opacity: 0, y: 16 }}
@@ -596,7 +625,7 @@ export function Onboarding() {
               <div className="mt-6 text-center">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary">
                   <Sparkles className="h-3 w-3" />
-                  Paso 4 · Casi listo
+                  Paso 3 · Casi listo
                 </span>
                 <h1 className="mt-6 font-display text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl">
                   Tu plan recomendado
@@ -606,8 +635,8 @@ export function Onboarding() {
                 </p>
               </div>
 
-              <div className="relative mt-10 flex flex-col rounded-3xl bg-white p-8 text-black shadow-[0_40px_90px_-30px_rgb(0_0_0/0.4)]">
-                <span className="absolute right-6 top-6 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-black">
+              <div className="relative mx-auto mt-10 flex w-full min-w-0 max-w-md flex-col rounded-3xl bg-white p-6 text-black shadow-[0_40px_90px_-30px_rgb(0_0_0/0.4)] sm:p-8">
+                <span className="mb-4 self-start rounded-full bg-primary px-3 py-1 text-xs font-semibold text-black">
                   Recomendado
                 </span>
 
@@ -641,20 +670,11 @@ export function Onboarding() {
                 <button
                   type="button"
                   disabled={finalizing}
-                  onClick={() => handleFinalize(recommended)}
+                  onClick={() => goToFinancialSpace(recommended)}
                   className="mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-black px-6 py-3 font-semibold text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {finalizing ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {PLANS[recommended].cta}
-                    </>
-                  ) : (
-                    <>
-                      {PLANS[recommended].cta}
-                      <ArrowRight className="h-4 w-4" />
-                    </>
-                  )}
+                  {PLANS[recommended].cta}
+                  <ArrowRight className="h-4 w-4" />
                 </button>
                 <p className="text-xs text-neutral-500 text-center mt-4">{PLANS[recommended].note}</p>
               </div>
@@ -665,7 +685,7 @@ export function Onboarding() {
                     <button
                       type="button"
                       disabled={finalizing}
-                      onClick={() => handleFinalize("emprendedor")}
+                      onClick={() => goToFinancialSpace("emprendedor")}
                       className="mt-3 text-sm text-neutral-500 transition-colors hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       No gracias, continuar en el plan Emprendedor
@@ -675,13 +695,113 @@ export function Onboarding() {
                 <button
                   type="button"
                   disabled={finalizing}
-                  onClick={() => handleFinalize("profesional")}
+                  onClick={() => goToFinancialSpace("profesional")}
                   className="mt-3 text-sm text-neutral-500 transition-colors hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Probar Profesional por 14 días gratis.
                 </button>
                 </>}
               </div>
+            </motion.div>
+          ) : contentStep === 3 && selectedPlan ? (
+            <motion.div
+              key="step-financial-space"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <button
+                type="button"
+                onClick={goBackToPlan}
+                className="inline-flex items-center gap-1.5 text-sm text-neutral-500 transition-colors hover:text-neutral-900"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Volver al plan
+              </button>
+
+              <div className="mt-6 text-center">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-4 py-1.5 text-xs font-medium text-primary">
+                  <Sparkles className="h-3 w-3" />
+                  Paso 4 · Espacio financiero
+                </span>
+                <h1 className="mt-6 font-display text-3xl font-bold tracking-tight text-neutral-900 sm:text-4xl">
+                  Crea tu primer espacio financiero
+                </h1>
+                <p className="mx-auto mt-3 max-w-md text-neutral-600">
+                  Aquí vivirán tus cuentas, movimientos, facturas y la información que compartas con tu equipo.
+                </p>
+              </div>
+
+              <form
+                className="mx-auto mt-10 w-full max-w-md rounded-3xl border border-neutral-200 bg-white p-6 shadow-[0_30px_80px_-35px_rgb(0_0_0/0.28)] sm:p-8"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleFinalize();
+                }}
+              >
+                <div className="flex items-start gap-4">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary">
+                    <Building2 className="h-6 w-6" />
+                  </span>
+                  <div>
+                    <p className="font-semibold text-neutral-900">
+                      Plan {PLANS[selectedPlan].name}
+                    </p>
+                    <p className="mt-1 text-sm leading-5 text-neutral-500">
+                      Puedes tener hasta {selectedPlan === "profesional" ? 5 : 2} espacios financieros con este plan.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-8">
+                  <label
+                    htmlFor="financial-space-name"
+                    className="text-sm font-semibold text-neutral-900"
+                  >
+                    Nombre del espacio financiero
+                  </label>
+                  <div className="relative mt-2">
+                    <Building2 className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-neutral-400" />
+                    <input
+                      id="financial-space-name"
+                      name="financialSpaceName"
+                      type="text"
+                      value={financialSpaceName}
+                      onChange={(event) => setFinancialSpaceName(event.target.value)}
+                      placeholder={
+                        scope === "personal"
+                          ? "Ej. Mis finanzas personales"
+                          : "Ej. Mi empresa"
+                      }
+                      autoComplete="organization"
+                      autoFocus
+                      className="h-12 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-12 pr-4 text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10"
+                    />
+                  </div>
+                  <p className="mt-2 text-xs leading-5 text-neutral-500">
+                    Podrás cambiar este nombre más adelante.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={finalizing || financialSpaceName.trim() === ""}
+                  className="btn-glow mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-neutral-900 py-3 font-semibold text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-neutral-900"
+                >
+                  {finalizing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Finalizando...
+                    </>
+                  ) : (
+                    <>
+                      Crear espacio y entrar
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+              </form>
             </motion.div>
           ) : null}
         </AnimatePresence>

@@ -36,6 +36,7 @@ import {
 } from "@/lib/recommend-plan";
 
 type StepStatus = "done" | "active" | "upcoming";
+type FinancialSpaceType = "personal" | "business";
 
 const scopeOptions: {
   value: Scope;
@@ -252,6 +253,7 @@ export function Onboarding() {
   const [businessDetail, setBusinessDetail] = useState<number | null>(null);
   const [teamSize, setTeamSize] = useState<number | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
+  const [financialSpaceType, setFinancialSpaceType] = useState<FinancialSpaceType | null>(null);
   const [financialSpaceName, setFinancialSpaceName] = useState("");
   const [finalizing, setFinalizing] = useState(false);
 
@@ -324,6 +326,12 @@ export function Onboarding() {
       : null;
   const reasonSentence =
     scope !== null ? buildReason(scope, businessDetail, teamSize) : "";
+  const resolvedFinancialSpaceType =
+    scope === "personal"
+      ? "personal"
+      : scope === "negocio"
+        ? "business"
+        : financialSpaceType;
 
   const handleFinalize = async () => {
     if (finalizing) return;
@@ -332,6 +340,7 @@ export function Onboarding() {
       scope === null ||
       recommended === null ||
       selectedPlan === null ||
+      resolvedFinancialSpaceType === null ||
       financialSpaceName.trim() === ""
     ) return;
 
@@ -471,7 +480,10 @@ export function Onboarding() {
                       description={option.description}
                       icon={option.icon}
                       selected={scope === option.value}
-                      onSelect={() => setScope(option.value)}
+                      onSelect={() => {
+                        setScope(option.value);
+                        setFinancialSpaceType(null);
+                      }}
                     />
                   ))}
                 </div>
@@ -749,10 +761,65 @@ export function Onboarding() {
                       Plan {PLANS[selectedPlan].name}
                     </p>
                     <p className="mt-1 text-sm leading-5 text-neutral-500">
-                      Puedes tener hasta {selectedPlan === "profesional" ? 5 : 2} espacios financieros con este plan.
+                      Este plan incluye hasta {selectedPlan === "profesional" ? 5 : 2} espacios financieros. Crearás el primero ahora y podrás agregar {selectedPlan === "profesional" ? 4 : 1} más desde la app.
                     </p>
                   </div>
                 </div>
+
+                {scope === "ambas" && (
+                  <fieldset className="mt-8">
+                    <legend className="text-sm font-semibold text-neutral-900">
+                      ¿Con cuál quieres empezar?
+                    </legend>
+                    <p className="mt-1 text-xs leading-5 text-neutral-500">
+                      Después podrás crear tus demás espacios para mantener separadas tus finanzas.
+                    </p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      {([
+                        {
+                          value: "personal" as const,
+                          label: "Finanzas personales",
+                          icon: Wallet,
+                        },
+                        {
+                          value: "business" as const,
+                          label: "Mi negocio",
+                          icon: Building2,
+                        },
+                      ]).map((option) => {
+                        const Icon = option.icon;
+                        const selected = financialSpaceType === option.value;
+
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setFinancialSpaceType(option.value)}
+                            className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
+                              selected
+                                ? "border-primary bg-primary/10"
+                                : "border-neutral-200 bg-neutral-50 hover:border-neutral-300"
+                            }`}
+                          >
+                            <span
+                              className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${
+                                selected
+                                  ? "bg-primary text-black"
+                                  : "bg-white text-neutral-500"
+                              }`}
+                            >
+                              <Icon className="h-4 w-4" />
+                            </span>
+                            <span className="text-sm font-medium text-neutral-900">
+                              {option.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                )}
 
                 <div className="mt-8">
                   <label
@@ -770,12 +837,12 @@ export function Onboarding() {
                       value={financialSpaceName}
                       onChange={(event) => setFinancialSpaceName(event.target.value)}
                       placeholder={
-                        scope === "personal"
+                        resolvedFinancialSpaceType === "personal"
                           ? "Ej. Mis finanzas personales"
                           : "Ej. Mi empresa"
                       }
                       autoComplete="organization"
-                      autoFocus
+                      autoFocus={scope !== "ambas"}
                       className="h-12 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-12 pr-4 text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10"
                     />
                   </div>
@@ -786,7 +853,11 @@ export function Onboarding() {
 
                 <button
                   type="submit"
-                  disabled={finalizing || financialSpaceName.trim() === ""}
+                  disabled={
+                    finalizing ||
+                    resolvedFinancialSpaceType === null ||
+                    financialSpaceName.trim() === ""
+                  }
                   className="btn-glow mt-8 flex w-full items-center justify-center gap-2 rounded-full bg-neutral-900 py-3 font-semibold text-white transition-colors hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-neutral-900"
                 >
                   {finalizing ? (

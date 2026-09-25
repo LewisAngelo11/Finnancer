@@ -88,8 +88,12 @@ El registro ocurre antes del componente y no forma parte del indicador visual de
 
 Después de elegir un plan, la UI solicita el nombre del primer espacio financiero y
 muestra el límite del plan seleccionado: 2 espacios para Emprendedor y 5 para
-Profesional. Por ahora este paso es únicamente visual: el nombre no se persiste ni
-crea una organización o membresía en la base de datos.
+Profesional. El onboarding crea conceptualmente un solo espacio; los restantes se
+podrán agregar desde la app. Si el usuario eligió “Ambas”, el último paso también le
+pregunta si quiere comenzar con un espacio personal o de negocio. Para los otros
+alcances, el tipo se deduce automáticamente. Por ahora este paso es únicamente
+visual: el nombre y el tipo no se persisten ni crean una organización o membresía
+en la base de datos.
 
 El onboarding actual utiliza estas preguntas:
 

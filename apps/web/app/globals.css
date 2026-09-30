@@ -222,6 +222,43 @@ body {
 
 /* ---------- Components ---------- */
 
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-loader {
+  position: relative;
+  overflow: hidden;
+  background: var(--overlay-strong);
+  animation: skeleton-pulse 1.8s ease-in-out infinite;
+}
+
+.skeleton-loader::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklab, var(--foreground) 12%, transparent),
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
 .glass-card {
   background: color-mix(in oklab, var(--muted) 82%, transparent);
   border: 1px solid rgb(255 255 255 / 0.12);
@@ -257,6 +294,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .skeleton-loader,
+  .skeleton-loader::after,
   .animate-fade-up,
   .animate-float,
   .animate-float-slow,

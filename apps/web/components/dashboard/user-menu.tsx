@@ -7,9 +7,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { clearSessionActive } from "@/lib/session";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function UserMenu() {
-  const { user } = useCurrentUser();
+  const { user, loading } = useCurrentUser();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -59,18 +60,36 @@ export function UserMenu() {
 
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-label="Menú de usuario"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-        className="grid h-9 w-9 place-items-center rounded-full bg-primary text-xs font-bold text-black transition-transform hover:scale-105"
-      >
-        {initials}
-      </button>
+      <AnimatePresence mode="wait" initial={false}>
+        {loading ? (
+          <motion.div
+            key="user-loading"
+            role="status"
+            aria-label="Cargando usuario"
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ duration: 0.15 }}
+          >
+            <Skeleton width={36} height={36} radius="50%" />
+          </motion.div>
+        ) : (
+          <motion.button
+            key="user-avatar"
+            type="button"
+            aria-label="Menú de usuario"
+            aria-expanded={open}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            onClick={() => setOpen((value) => !value)}
+            className="grid h-9 w-9 place-items-center rounded-full bg-primary text-xs font-bold text-black transition-transform hover:scale-105"
+          >
+            {initials}
+          </motion.button>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
-        {open && (
+        {!loading && open && (
           <motion.div
             initial={{ opacity: 0, y: 6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}

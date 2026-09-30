@@ -1,11 +1,13 @@
 "use client";
 
+import { AnimatePresence, motion } from "motion/react";
 import { LogOut, Moon, Save, Sparkles, Sun } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { useTheme, type Theme } from "../theme-provider";
 import { clearSessionActive } from "@/lib/session";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function Card({
   title,
@@ -46,6 +48,17 @@ function Field({
         className="w-full rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm text-foreground placeholder:text-faint focus:border-primary/50 focus:outline-none"
       />
     </label>
+  );
+}
+
+function FieldSkeleton({ label }: { label: string }) {
+  return (
+    <div>
+      <span className="mb-1.5 block text-xs font-medium text-muted-foreground">
+        {label}
+      </span>
+      <Skeleton width="100%" height={42} radius={12} />
+    </div>
   );
 }
 
@@ -194,27 +207,59 @@ export function SettingsView() {
           onSubmit={(event) => event.preventDefault()}
           className="space-y-5"
         >
-          <div className="flex items-center gap-4">
-            <div className="grid h-14 w-14 place-items-center rounded-full bg-primary text-sm font-bold text-black">
-              {initials}
-            </div>
-            <span className="text-xs text-subtle">
-              Tu avatar aparece en el panel y en los reportes.
-            </span>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              key={`name-${user?.id ?? "loading"}`}
-              label="Nombre completo"
-              defaultValue={user?.name ?? ""}
-            />
-            <Field
-              key={`email-${user?.id ?? "loading"}`}
-              label="Correo electrónico"
-              type="email"
-              defaultValue={user?.email ?? ""}
-            />
-          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            {loading ? (
+              <motion.div
+                key="profile-loading"
+                role="status"
+                aria-label="Cargando información del perfil"
+                className="space-y-5"
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.15 }}
+              >
+                <div className="flex items-center gap-4">
+                  <Skeleton width={56} height={56} radius="50%" />
+                  <span className="text-xs text-subtle">
+                    Tu avatar aparece en el panel y en los reportes.
+                  </span>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FieldSkeleton label="Nombre completo" />
+                  <FieldSkeleton label="Correo electrónico" />
+                </div>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="profile-loaded"
+                className="space-y-5"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+              >
+                <div className="flex items-center gap-4">
+                  <div className="grid h-14 w-14 place-items-center rounded-full bg-primary text-sm font-bold text-black">
+                    {initials}
+                  </div>
+                  <span className="text-xs text-subtle">
+                    Tu avatar aparece en el panel y en los reportes.
+                  </span>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    key={`name-${user?.id ?? "empty"}`}
+                    label="Nombre completo"
+                    defaultValue={user?.name ?? ""}
+                  />
+                  <Field
+                    key={`email-${user?.id ?? "empty"}`}
+                    label="Correo electrónico"
+                    type="email"
+                    defaultValue={user?.email ?? ""}
+                  />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <SubmitButton disabled={loading}>Guardar cambios</SubmitButton>
         </form>
       </Card>

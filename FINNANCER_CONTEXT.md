@@ -173,9 +173,8 @@ La intención es permitir cambiar los KPI visibles desde Ajustes y explicar al u
 que la selección inicial se basa en lo que respondió al comenzar. No eliminar los
 indicadores existentes ni inventar métricas de ahorro o proyecciones.
 
-Esto todavía está pendiente de implementación. Actualmente las respuestas viven en
-el estado del componente y al finalizar solo se guarda el plan en `localStorage`.
-No confundir ese almacenamiento local con haber persistido el onboarding en la cuenta.
+La configuración inicial de KPI todavía está pendiente. Las respuestas del
+onboarding se validan en `/api/onboarding` y se envían a Supabase al finalizar.
 
 Se preparó la migración `supabase/migrations/20260912000100_create_user_onboarding.sql`:
 
@@ -185,10 +184,11 @@ Se preparó la migración `supabase/migrations/20260912000100_create_user_onboar
 * Incluye políticas RLS para que cada usuario acceda únicamente a su registro.
 * No activa suscripciones ni concede permisos por el plan elegido.
 
-El usuario se encarga de aplicar las migraciones. No asumir que una migración local
-ya está aplicada en Supabase; su aplicación remota no está confirmada en este contexto.
-El formulario aún no está conectado a esa tabla. La configuración de KPI y las
-redirecciones por onboarding completado se abordarán después.
+El usuario confirmó que las migraciones de onboarding y espacios financieros ya
+fueron aplicadas en Supabase. La migración posterior
+`20260929000100_complete_onboarding_with_financial_space.sql` debe aplicarse para
+habilitar la finalización atómica desde la interfaz. La configuración de KPI y las
+redirecciones para cuentas que ya completaron el onboarding se abordarán después.
 
 ---
 
@@ -273,14 +273,16 @@ Un espacio representa las finanzas personales o las de un negocio. Ejemplos:
 La idea es que una persona pueda gestionar varios espacios desde su cuenta y que
 cada espacio mantenga separada su información financiera. La migración local
 `supabase/migrations/20260916000100_create_financial_spaces.sql` prepara las tablas
-`financial_spaces` y `financial_space_memberships`; no asumir que ya fue aplicada
-en Supabase. Los espacios pueden ser `personal` o `business`, y las membresías usan
+`financial_spaces` y `financial_space_memberships`; el usuario confirmó que ya fue
+aplicada en Supabase. Los espacios pueden ser `personal` o `business`, y las membresías usan
 los roles fijos `owner`, `admin`, `member` y `viewer`.
 
 La migración también prepara el RPC transaccional `create_financial_space`, que
 crea el espacio y la membresía inicial `owner` para el usuario autenticado. El
-formulario todavía no llama a ese RPC. Las invitaciones, cambios de rol,
-suscripciones y aplicación real de límites siguen pendientes.
+primer espacio se registra mediante `complete_onboarding_with_financial_space`, un
+RPC adicional que guarda también `user_onboarding` en la misma transacción. Las
+invitaciones, cambios de rol, suscripciones y aplicación real de límites siguen
+pendientes.
 
 ---
 

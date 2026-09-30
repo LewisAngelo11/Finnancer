@@ -13,6 +13,7 @@ $$;
 grant usage on schema auth to authenticated;
 
 \ir ../migrations/20260916000100_create_financial_spaces.sql
+\ir ../migrations/20260929000200_restrict_financial_space_updates_to_owner.sql
 
 begin;
 insert into auth.users values
@@ -54,6 +55,38 @@ do $$ begin
       and role = 'owner'
   );
 end $$;
+
+-- Incluso un miembro con rol admin puede consultar, pero no editar el espacio.
+reset role;
+insert into public.financial_space_memberships (
+  financial_space_id,
+  user_id,
+  role
+)
+select
+  id,
+  '00000000-0000-0000-0000-000000000002',
+  'admin'
+from public.financial_spaces
+where name = 'Luis Companies';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002', true);
+do $$
+declare affected integer;
+begin
+  update public.financial_spaces
+  set name = 'Cambio de administrador'
+  where name = 'Luis Companies';
+  get diagnostics affected = row_count;
+  assert affected = 0;
+end $$;
+
+reset role;
+delete from public.financial_space_memberships
+where user_id = '00000000-0000-0000-0000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
 
 -- Se normalizan extremos del nombre y moneda.
 select public.create_financial_space('  Mis finanzas  ', 'personal', 'mxn');

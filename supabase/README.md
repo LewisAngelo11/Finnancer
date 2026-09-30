@@ -12,8 +12,8 @@ si alguna instrucción falla, no deja una tabla parcialmente configurada.
 Ejecutarla una sola vez; no usa `IF NOT EXISTS` para ocultar diferencias de esquema.
 
 Verificar en Table Editor, esquema `public`, que aparezca `user_onboarding` con
-RLS habilitado. Estará vacía hasta conectar el formulario: este cambio no guarda
-respuestas desde la app ni modifica rutas, KPI, suscripciones o usuarios existentes.
+RLS habilitado. La aplicación guarda el registro al finalizar el onboarding mediante
+el RPC descrito en la sección de finalización atómica.
 
 ## Contrato de datos
 
@@ -39,10 +39,8 @@ actualizar sus propias respuestas; no borrar registros, cambiar el propietario n
 asignar fechas. No hay acceso anónimo. Al eliminar el usuario de Auth, su registro
 se elimina en cascada.
 
-El futuro endpoint debe enviar solo las columnas permitidas, validar las respuestas
-y calcular la recomendación en el servidor. Para reintentos puede consultar el
-registro y actualizarlo o devolverlo si ya existe; no necesita reenviar `user_id`
-en un UPDATE. Las preferencias del Panel se modelarán por separado.
+El endpoint envía solo los valores validados y calcula nuevamente la recomendación
+en el servidor. Las preferencias del Panel se modelarán por separado.
 
 ## Prueba local
 
@@ -50,8 +48,7 @@ en un UPDATE. Las preferencias del Panel se modelarán por separado.
 una **base PostgreSQL vacía y desechable**. Crea una simulación mínima de Auth y sus
 roles, aplica la migración y verifica validaciones, aislamiento entre usuarios,
 acceso anónimo, fechas y cascada. No ejecutar ese archivo de pruebas en Supabase.
-No prueba la integración HTTP ni la sesión real de Supabase; eso corresponde al
-siguiente paso, conectar el formulario.
+No prueba la integración HTTP ni una sesión real de Supabase.
 
 # Espacios financieros y membresías
 
@@ -67,9 +64,8 @@ La migración `migrations/20260916000100_create_financial_spaces.sql` crea:
   membresía `owner` del usuario autenticado en una sola operación.
 
 Aplicar esta migración después de la migración de onboarding. No crea espacios para
-usuarios existentes ni conecta todavía el formulario. Tampoco activa planes ni
-aplica límites de espacios o invitados; esos límites dependerán del futuro modelo
-de suscripciones.
+usuarios existentes. Tampoco activa planes ni aplica límites de espacios o
+invitados; esos límites dependerán del futuro modelo de suscripciones.
 
 La creación desde la aplicación se realizará mediante un RPC equivalente a:
 
@@ -82,10 +78,29 @@ supabase.rpc("create_financial_space", {
 ```
 
 El usuario autenticado solo puede consultar espacios y membresías a los que
-pertenece. Un `owner` o `admin` puede actualizar los datos editables del espacio.
+pertenece. Después de aplicar
+`migrations/20260929000200_restrict_financial_space_updates_to_owner.sql`, solo un
+`owner` puede actualizar los datos editables del espacio. La pantalla de Ajustes
+también solicita la contraseña actual antes de guardar cualquier cambio.
 La migración solo permite insertar directamente la membresía inicial del creador;
 las invitaciones, cambios de rol y eliminación de miembros se añadirán con su flujo
 y políticas correspondientes.
 
 `tests/financial_spaces.sql` valida la migración sobre una base PostgreSQL vacía y
 desechable. No ejecutar ese archivo de pruebas en Supabase.
+
+# Finalización atómica del onboarding
+
+La migración `migrations/20260929000100_complete_onboarding_with_financial_space.sql`
+debe aplicarse después de las dos migraciones anteriores. Crea el RPC
+`complete_onboarding_with_financial_space`, utilizado por `/api/onboarding` para
+guardar en una sola transacción:
+
+- Las respuestas y el plan elegido en `user_onboarding`.
+- El primer registro de `financial_spaces`.
+- La membresía inicial `owner` en `financial_space_memberships`.
+
+Si cualquiera de las tres operaciones falla, PostgreSQL revierte todo. La función
+devuelve el UUID del nuevo espacio. `tests/complete_onboarding.sql` valida el caso
+correcto, los intentos duplicados, el rollback y el bloqueo de usuarios anónimos;
+no ejecutar ese archivo de pruebas en Supabase.

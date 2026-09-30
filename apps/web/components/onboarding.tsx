@@ -256,6 +256,7 @@ export function Onboarding() {
   const [financialSpaceType, setFinancialSpaceType] = useState<FinancialSpaceType | null>(null);
   const [financialSpaceName, setFinancialSpaceName] = useState("");
   const [finalizing, setFinalizing] = useState(false);
+  const [finalizeError, setFinalizeError] = useState<string | null>(null);
 
   const teamQuestionRef = useRef<HTMLDivElement>(null);
 
@@ -344,6 +345,7 @@ export function Onboarding() {
       financialSpaceName.trim() === ""
     ) return;
 
+    setFinalizeError(null);
     setFinalizing(true);
 
     try {
@@ -357,12 +359,27 @@ export function Onboarding() {
           teamSize,
           recommendedPlan: recommended,
           selectedPlan,
+          financialSpaceName: financialSpaceName.trim(),
+          financialSpaceType: resolvedFinancialSpaceType,
         }),
       });
 
-      if (!response.ok) throw new Error("No se pudo enviar el onboarding.");
+      const result: unknown = await response.json().catch(() => null);
+      const responseError =
+        result &&
+        typeof result === "object" &&
+        "error" in result &&
+        typeof result.error === "string"
+          ? result.error
+          : "No se pudo completar el onboarding.";
 
-    } catch {
+      if (!response.ok) throw new Error(responseError);
+    } catch (error) {
+      setFinalizeError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo completar el onboarding.",
+      );
       setFinalizing(false);
       return;
     }
@@ -795,7 +812,10 @@ export function Onboarding() {
                             key={option.value}
                             type="button"
                             aria-pressed={selected}
-                            onClick={() => setFinancialSpaceType(option.value)}
+                            onClick={() => {
+                              setFinancialSpaceType(option.value);
+                              setFinalizeError(null);
+                            }}
                             className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${
                               selected
                                 ? "border-primary bg-primary/10"
@@ -835,7 +855,13 @@ export function Onboarding() {
                       name="financialSpaceName"
                       type="text"
                       value={financialSpaceName}
-                      onChange={(event) => setFinancialSpaceName(event.target.value)}
+                      onChange={(event) => {
+                        setFinancialSpaceName(event.target.value);
+                        setFinalizeError(null);
+                      }}
+                      maxLength={80}
+                      aria-invalid={finalizeError !== null}
+                      aria-describedby={finalizeError ? "onboarding-finalize-error" : undefined}
                       placeholder={
                         resolvedFinancialSpaceType === "personal"
                           ? "Ej. Mis finanzas personales"
@@ -850,6 +876,16 @@ export function Onboarding() {
                     Podrás cambiar este nombre más adelante.
                   </p>
                 </div>
+
+                {finalizeError && (
+                  <p
+                    id="onboarding-finalize-error"
+                    role="alert"
+                    className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                  >
+                    {finalizeError}
+                  </p>
+                )}
 
                 <button
                   type="submit"

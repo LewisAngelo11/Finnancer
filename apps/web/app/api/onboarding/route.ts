@@ -25,7 +25,11 @@ type OnboardingRequest = {
   teamSize?: unknown;
   recommendedPlan?: unknown;
   selectedPlan?: unknown;
+  financialSpaceName?: unknown;
+  financialSpaceType?: unknown;
 };
+
+type FinancialSpaceType = "personal" | "business";
 
 function isIndex(value: unknown, options: readonly unknown[]): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < options.length;
@@ -37,6 +41,10 @@ function isPlan(value: unknown): value is Plan {
 
 function isScope(value: unknown): value is Scope {
   return value === "personal" || value === "negocio" || value === "ambas";
+}
+
+function isFinancialSpaceType(value: unknown): value is FinancialSpaceType {
+  return value === "personal" || value === "business";
 }
 
 export async function POST(request: NextRequest) {
@@ -107,14 +115,51 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "La recomendación no coincide." }, { status: 400 });
   }
 
-  const { error } = await supabase.from("user_onboarding").insert({
-    scope: body.scope,
-    personal_goal: personalIndex === null ? null : personalGoals[personalIndex],
-    business_type: businessIndex === null ? null : businessTypes[businessIndex],
-    team_size: teamIndex === null ? null : teamSizes[teamIndex],
-    recommended_plan: recommendedPlan,
-    selected_plan: body.selectedPlan,
-  });
+  if (
+    typeof body.financialSpaceName !== "string" ||
+    !isFinancialSpaceType(body.financialSpaceType)
+  ) {
+    return Response.json({ error: "Espacio financiero inválido." }, { status: 400 });
+  }
+
+  const financialSpaceName = body.financialSpaceName.trim();
+  if (financialSpaceName.length === 0 || financialSpaceName.length > 80) {
+    return Response.json(
+      { error: "El nombre del espacio debe tener entre 1 y 80 caracteres." },
+      { status: 400 },
+    );
+  }
+
+  const financialSpaceType: FinancialSpaceType =
+    body.scope === "personal"
+      ? "personal"
+      : body.scope === "negocio"
+        ? "business"
+        : body.financialSpaceType;
+
+  if (body.financialSpaceType !== financialSpaceType) {
+    return Response.json(
+      { error: "El tipo de espacio no coincide con el onboarding." },
+      { status: 400 },
+    );
+  }
+
+  const { data: financialSpaceId, error } = await supabase.rpc(
+    "complete_onboarding_with_financial_space",
+    {
+      onboarding_scope: body.scope,
+      onboarding_personal_goal:
+        personalIndex === null ? null : personalGoals[personalIndex],
+      onboarding_business_type:
+        businessIndex === null ? null : businessTypes[businessIndex],
+      onboarding_team_size: teamIndex === null ? null : teamSizes[teamIndex],
+      onboarding_recommended_plan: recommendedPlan,
+      onboarding_selected_plan: body.selectedPlan,
+      space_name: financialSpaceName,
+      space_type: financialSpaceType,
+      space_currency: "MXN",
+    },
+  );
 
   if (error) {
     if (error.code === "23505") {
@@ -124,8 +169,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return Response.json({ error: "No se pudo guardar el onboarding." }, { status: 500 });
+    return Response.json(
+      { error: "No se pudo crear el espacio financiero." },
+      { status: 500 },
+    );
   }
 
-  return Response.json({ completed: true });
+  return Response.json({
+    completed: true,
+    financialSpaceId,
+  });
 }

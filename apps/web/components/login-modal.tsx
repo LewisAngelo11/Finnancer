@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { AuthModalShell, type ModalOrigin } from "./auth-modal-shell";
@@ -23,6 +23,7 @@ export function LoginModal({
 }: LoginModalProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -50,6 +51,13 @@ export function LoginModal({
       }
 
       markSessionActive();
+      
+      if (rememberMe) {
+        localStorage.setItem("email", email);
+      } else {
+        localStorage.removeItem("email");
+      }
+
       router.replace("/app");
     } catch {
       setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
@@ -57,6 +65,14 @@ export function LoginModal({
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    const savedEmail = localStorage.getItem("email");
+    if (savedEmail) {
+      setEmail(savedEmail);
+      setRememberMe(true);
+    }
+  }, []);
 
   return (
     <AuthModalShell open={open} onClose={onClose} origin={origin}>
@@ -136,7 +152,8 @@ export function LoginModal({
             <input
               type="checkbox"
               className="h-4 w-4 rounded accent-primary"
-              defaultChecked
+              checked={rememberMe}
+              onChange={(event) => setRememberMe(event.target.checked)}
             />
             Recordarme
           </label>

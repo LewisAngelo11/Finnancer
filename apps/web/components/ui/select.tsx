@@ -17,6 +17,7 @@ type SelectProps = {
   icon?: ComponentType<{ className?: string }>;
   compact?: boolean;
   required?: boolean;
+  onValueChange?: (value: string) => void;
 };
 
 export function Select({
@@ -27,6 +28,7 @@ export function Select({
   icon: Icon,
   compact = false,
   required = false,
+  onValueChange,
 }: SelectProps) {
   const generatedId = useId();
   const listId = `${id ?? generatedId}-options`;
@@ -78,6 +80,7 @@ export function Select({
     if (!option) return;
 
     setValue(option.value);
+    onValueChange?.(option.value);
     setOpen(false);
   }
 
@@ -163,7 +166,10 @@ export function Select({
 
     if (index === -1) return;
     setActiveIndex(index);
-    if (!open) setValue(options[index].value);
+    if (!open) {
+      setValue(options[index].value);
+      onValueChange?.(options[index].value);
+    }
   }
 
   function handleBlur(event: React.FocusEvent<HTMLDivElement>) {

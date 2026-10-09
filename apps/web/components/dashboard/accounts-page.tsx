@@ -1,0 +1,648 @@
+"use client";
+
+import { AnimatePresence, motion } from "motion/react";
+import {
+  AlertCircle,
+  Archive,
+  Banknote,
+  Building2,
+  CalendarCheck2,
+  Check,
+  CheckCircle2,
+  CircleDollarSign,
+  CreditCard,
+  Landmark,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Scale,
+  Wallet,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+
+import { DateInput } from "@/components/ui/date-input";
+import { Select } from "@/components/ui/select";
+
+type AccountType = "bank" | "cash" | "savings" | "other";
+type ConnectionStatus = "manual" | "connected" | "attention";
+type ReconciliationStatus = "reconciled" | "pending" | "none" | "not_applicable";
+
+type FinancialAccount = {
+  id: string;
+  name: string;
+  institution: string | null;
+  type: AccountType;
+  lastFour: string | null;
+  currency: "MXN" | "USD";
+  balance: number;
+  connectionStatus: ConnectionStatus;
+  reconciliationStatus: ReconciliationStatus;
+  reconciledUntil?: string;
+};
+
+// Mock data
+const accounts: FinancialAccount[] = [
+  {
+    id: "1",
+    name: "BBVA Empresa",
+    institution: "BBVA",
+    type: "bank",
+    lastFour: "4821",
+    currency: "MXN",
+    balance: 84500,
+    connectionStatus: "connected",
+    reconciliationStatus: "reconciled",
+    reconciledUntil: "30 sep 2026",
+  },
+  {
+    id: "2",
+    name: "Santander",
+    institution: "Santander",
+    type: "bank",
+    lastFour: "1028",
+    currency: "MXN",
+    balance: 31000,
+    connectionStatus: "manual",
+    reconciliationStatus: "pending",
+  },
+  {
+    id: "3",
+    name: "Caja",
+    institution: null,
+    type: "cash",
+    lastFour: null,
+    currency: "MXN",
+    balance: 12950,
+    connectionStatus: "manual",
+    reconciliationStatus: "not_applicable",
+  },
+];
+
+// Mock data
+const accountTypeLabels: Record<AccountType, string> = {
+  bank: "Cuenta bancaria",
+  cash: "Efectivo / Caja",
+  savings: "Cuenta de ahorro",
+  other: "Otra",
+};
+
+const currencyFormatter = new Intl.NumberFormat("es-MX", {
+  style: "currency",
+  currency: "MXN",
+  minimumFractionDigits: 2,
+});
+
+const labelClasses =
+  "mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground";
+const inputClasses =
+  "w-full rounded-xl border border-border bg-overlay px-4 py-3 text-sm text-foreground outline-none transition-colors placeholder:text-faint focus:border-primary/50";
+
+function ConnectionBadge({ status }: { status: ConnectionStatus }) {
+  const config = {
+    connected: {
+      label: "Conectada",
+      icon: CheckCircle2,
+      classes: "bg-primary/10 text-primary ring-primary/25",
+    },
+    manual: {
+      label: "Manual",
+      icon: Pencil,
+      classes: "bg-overlay-strong text-muted-foreground ring-border",
+    },
+    attention: {
+      label: "Requiere atención",
+      icon: AlertCircle,
+      classes: "bg-amber-500/10 text-amber-400 ring-amber-500/25",
+    },
+  }[status];
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ${config.classes}`}
+    >
+      <config.icon className="h-3 w-3" />
+      {config.label}
+    </span>
+  );
+}
+
+function ReconciliationBadge({
+  account,
+}: {
+  account: FinancialAccount;
+}) {
+  const config = {
+    reconciled: {
+      label: account.reconciledUntil
+        ? `Conciliada al ${account.reconciledUntil}`
+        : "Conciliada",
+      icon: CheckCircle2,
+      classes: "text-primary",
+    },
+    pending: {
+      label: "Conciliación pendiente",
+      icon: AlertCircle,
+      classes: "text-amber-400",
+    },
+    none: {
+      label: "Sin conciliación",
+      icon: Scale,
+      classes: "text-muted-foreground",
+    },
+    not_applicable: {
+      label: "No requiere conciliación bancaria",
+      icon: Check,
+      classes: "text-subtle",
+    },
+  }[account.reconciliationStatus];
+
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-[11px] ${config.classes}`}>
+      <config.icon className="h-3.5 w-3.5 shrink-0" />
+      {config.label}
+    </span>
+  );
+}
+
+function AccountMenu({
+  accountName,
+  opensUp = false,
+}: {
+  accountName: string;
+  opensUp?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  const actions = [
+    { label: "Ver cuenta", icon: Wallet },
+    { label: "Editar", icon: Pencil },
+    { label: "Conciliar", icon: Scale },
+    { label: "Archivar", icon: Archive, danger: true },
+  ];
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-label={`Acciones de ${accountName}`}
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="grid h-9 w-9 place-items-center rounded-lg text-faint transition-colors hover:bg-overlay hover:text-foreground"
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{
+                opacity: 0,
+                scale: 0.50,
+                y: opensUp ? 8 : -8,
+              }}
+            animate={{
+              opacity: 1,
+              scale: 1,
+              y: 0
+            }}
+            exit={{
+              opacity: 0,
+              scale: 0.50,
+              y: opensUp ? -8 : 8
+            }}
+            transition={{
+              type: "spring",
+              stiffness: 300,
+              damping: 30,
+            }}
+            style={{
+              transformOrigin: opensUp
+                ? "bottom right"
+                : "top right",
+            }}
+            className={`absolute right-0 z-50 w-44 rounded-xl border border-border bg-surface p-1.5 shadow-2xl ${
+              opensUp ? "bottom-11" : "top-0"
+            }`}
+          >
+            {actions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                onClick={() => setOpen(false)}
+                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-overlay ${
+                  action.danger ? "text-red-400" : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <action.icon className="h-4 w-4" />
+                {action.label}
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function AccountsTable({ accounts: accountRows }: { accounts: FinancialAccount[] }) {
+  return (
+    <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="max-w-full overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
+              <th className="px-5 py-3.5 font-medium">Cuenta</th>
+              <th className="px-5 py-3.5 font-medium">Tipo y terminación</th>
+              <th className="px-5 py-3.5 text-right font-medium">Saldo actual</th>
+              <th className="px-5 py-3.5 font-medium">Conexión</th>
+              <th className="px-5 py-3.5 font-medium">Conciliación</th>
+              <th className="sticky right-0">
+                <span className="sr-only">Acciones</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {accountRows.map((account, index) => {
+              const Icon = account.type === "cash" ? Banknote : Landmark;
+              const formattedBalance = new Intl.NumberFormat("es-MX", {
+                style: "currency",
+                currency: account.currency,
+                minimumFractionDigits: 2,
+              }).format(account.balance);
+
+              return (
+                <tr key={account.id} className="transition-colors hover:bg-overlay-soft">
+                  <td className="px-5 py-4">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="whitespace-nowrap font-semibold text-foreground">
+                          {account.name}
+                        </p>
+                        <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
+                          {account.institution ?? "Fondos en efectivo"}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-5 py-4 text-muted-foreground">
+                    <p className="whitespace-nowrap">{accountTypeLabels[account.type]}</p>
+                    <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
+                      {account.lastFour ? `•••• ${account.lastFour}` : "Sin terminación"}
+                    </p>
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4 text-right">
+                    <p className="font-display text-sm font-bold text-foreground">
+                      {formattedBalance}
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-subtle">{account.currency}</p>
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4">
+                    <ConnectionBadge status={account.connectionStatus} />
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4">
+                    <ReconciliationBadge account={account} />
+                  </td>
+                  <td className="z-10 px-3 py-4">
+                    <AccountMenu
+                      accountName={account.name}
+                      opensUp={index > 0}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function EmptyAccounts({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <Wallet className="h-6 w-6" />
+      </span>
+      <h2 className="mt-5 font-display text-xl font-semibold">No tienes cuentas registradas</h2>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-subtle">
+        Agrega tu primera cuenta para comenzar a organizar tus movimientos y saldos.
+      </p>
+      <button
+        type="button"
+        onClick={onAdd}
+        className="btn-glow mt-6 inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover"
+      >
+        <Plus className="h-4 w-4" />
+        Agregar cuenta
+      </button>
+    </div>
+  );
+}
+
+function AddAccountDialog({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const [accountType, setAccountType] = useState<AccountType>("bank");
+  const showsLastFour = accountType === "bank" || accountType === "savings";
+
+  useEffect(() => {
+    if (!open) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, open]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          className="fixed inset-0 z-60 flex items-end justify-center p-0 sm:items-center sm:p-6"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+        >
+          <button
+            type="button"
+            aria-label="Cerrar formulario"
+            onClick={onClose}
+            className="absolute inset-0 bg-background/75 backdrop-blur-sm"
+          />
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-account-title"
+            initial={{ opacity: 0, y: 24, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.98 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="relative max-h-full w-full overflow-y-auto sm:rounded-3xl border border-border bg-surface shadow-2xl sm:max-w-2xl"
+          >
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-5 sm:px-7">
+              <div>
+                <h2 id="add-account-title" className="font-display text-xl font-bold">
+                  Agregar cuenta
+                </h2>
+                <p className="mt-1 text-sm text-subtle">
+                  Registra dónde administras tu dinero.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Cerrar"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-subtle transition-colors hover:bg-overlay hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                onClose();
+              }}
+              className="p-5 sm:p-7"
+            >
+              <div className="space-y-5">
+                <div>
+                  <label htmlFor="account-name" className={labelClasses}>
+                    Nombre de la cuenta
+                  </label>
+                  <input
+                    id="account-name"
+                    required
+                    placeholder="BBVA Empresa"
+                    className={inputClasses}
+                  />
+                </div>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="account-institution" className={labelClasses}>
+                      Banco / institución
+                    </label>
+                    <input
+                      id="account-institution"
+                      placeholder="BBVA"
+                      className={inputClasses}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="account-type" className={labelClasses}>
+                      Tipo de cuenta
+                    </label>
+                    <Select
+                      id="account-type"
+                      label="Tipo de cuenta"
+                      defaultValue="bank"
+                      onValueChange={(value) => setAccountType(value as AccountType)}
+                      options={Object.entries(accountTypeLabels).map(([value, label]) => ({
+                        value,
+                        label,
+                      }))}
+                      icon={CreditCard}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="account-currency" className={labelClasses}>
+                      Moneda
+                    </label>
+                    <Select
+                      id="account-currency"
+                      label="Moneda"
+                      defaultValue="MXN"
+                      options={[
+                        { value: "MXN", label: "MXN · Peso mexicano" },
+                      ]}
+                      icon={CircleDollarSign}
+                    />
+                  </div>
+
+                  <AnimatePresence mode="wait" initial={false}>
+                    {showsLastFour ? (
+                      <motion.div
+                        key="last-four"
+                        initial={{ opacity: 0, y: 4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                      >
+                        <label htmlFor="account-last-four" className={labelClasses}>
+                          Últimos 4 dígitos <span className="normal-case text-faint">· opcional</span>
+                        </label>
+                        <input
+                          id="account-last-four"
+                          inputMode="numeric"
+                          maxLength={4}
+                          placeholder="4821"
+                          className={inputClasses}
+                        />
+                      </motion.div>
+                    ) : (
+                      <motion.div
+                        key="no-last-four"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        className="hidden sm:block"
+                      />
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="account-opening-balance" className={labelClasses}>
+                      Saldo al comenzar en Finnancer
+                    </label>
+                    <input
+                      id="account-opening-balance"
+                      required
+                      inputMode="decimal"
+                      placeholder="$0.00"
+                      className={inputClasses}
+                    />
+                    <p className="mt-2 text-xs leading-relaxed text-subtle">
+                      Ingresa el saldo que tenía esta cuenta cuando comenzaste a registrarla en Finnancer.
+                    </p>
+                  </div>
+                  <div>
+                    <label htmlFor="account-balance-date" className={labelClasses}>
+                      Fecha del saldo
+                    </label>
+                    <DateInput id="account-balance-date" required openDown />
+                    <p className="mt-2 text-xs leading-relaxed text-subtle">
+                      Finnancer comenzará a calcular los movimientos de esta cuenta a partir de esta fecha.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover"
+                >
+                  <Plus className="h-4 w-4" />
+                  Agregar cuenta
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function AccountsPage() {
+  const [showAddAccount, setShowAddAccount] = useState(false);
+  const totalBalance = accounts.reduce((total, account) => total + account.balance, 0);
+
+  return (
+    <>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm font-medium uppercase tracking-wider text-subtle">Cuentas</p>
+          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">Mis cuentas</h1>
+          <p className="mt-1 max-w-2xl text-sm text-subtle">
+            Administra tus cuentas bancarias, efectivo y otros fondos desde un solo lugar.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowAddAccount(true)}
+          className="btn-glow inline-flex items-center justify-center gap-2 self-start rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover sm:self-auto"
+        >
+          <Plus className="h-4 w-4" />
+          Agregar cuenta
+        </button>
+      </div>
+
+      <section className="mt-8 grid overflow-hidden rounded-2xl border border-border bg-overlay-soft sm:grid-cols-3">
+        <div className="p-5 sm:p-6">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CircleDollarSign className="h-4 w-4 text-primary" />
+            Saldo total
+          </p>
+          <p className="mt-2 font-display text-2xl font-bold tracking-tight">
+            {currencyFormatter.format(totalBalance)}
+          </p>
+          <p className="mt-1 text-xs text-subtle">MXN entre todas tus cuentas</p>
+        </div>
+        <div className="border-t border-border p-5 sm:border-l sm:border-t-0 sm:p-6">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Building2 className="h-4 w-4 text-primary" />
+            Cuentas activas
+          </p>
+          <p className="mt-2 font-display text-2xl font-bold tracking-tight">{accounts.length}</p>
+          <p className="mt-1 text-xs text-subtle">2 bancarias · 1 efectivo</p>
+        </div>
+        <div className="border-t border-border p-5 sm:border-l sm:border-t-0 sm:p-6">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CalendarCheck2 className="h-4 w-4 text-primary" />
+            Última conciliación
+          </p>
+          <p className="mt-2 font-display text-2xl font-bold tracking-tight">30 sep 2026</p>
+          <p className="mt-1 text-xs text-subtle">BBVA Empresa</p>
+        </div>
+      </section>
+
+      <section className="mt-8">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-lg font-semibold">Tus cuentas</h2>
+            <p className="mt-0.5 text-sm text-subtle">Consulta saldos y el estado de cada cuenta.</p>
+          </div>
+        </div>
+
+        {accounts.length > 0 ? (
+          <AccountsTable accounts={accounts} />
+        ) : (
+          <EmptyAccounts onAdd={() => setShowAddAccount(true)} />
+        )}
+      </section>
+
+      <AddAccountDialog open={showAddAccount} onClose={() => setShowAddAccount(false)} />
+    </>
+  );
+}

@@ -17,6 +17,7 @@ import {
 type DateInputProps = {
   id: string;
   required?: boolean;
+  openDown?: boolean;
 };
 
 const WEEK_DAYS = ["LU", "MA", "MI", "JU", "VI", "SÁ", "DO"];
@@ -100,6 +101,7 @@ function getMonthTitle(date: Date): string {
 export function DateInput({
   id,
   required = false,
+  openDown = false,
 }: DateInputProps) {
   const reduceMotion = useReducedMotion();
 
@@ -422,17 +424,19 @@ export function DateInput({
               ease: [0.16, 1, 0.4, 1],
             }}
             style={{
-              transformOrigin: "calc(100% - 24px) 22px",
+              transformOrigin: `${openDown ? "calc(100% - 24px) calc(100% - 22px)" : "calc(100% - 24px) 22px"}`,
             }}
-            className="
-              absolute right-0 top-0 z-50
+            className={
+              `${openDown
+                ? "bottom-0"
+                : "top-0"}
+              absolute right-0 z-50
               w-full rounded-2xl
               border border-border
               bg-surface/80
               p-3
               shadow-xl
-              backdrop-blur-md
-            "
+              backdrop-blur-md`}
           >
             {/* Header */}
             <div className="mb-3 flex items-center justify-between">

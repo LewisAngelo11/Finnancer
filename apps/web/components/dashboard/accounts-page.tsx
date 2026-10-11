@@ -23,6 +23,9 @@ import { useEffect, useRef, useState } from "react";
 
 import { DateInput } from "@/components/ui/date-input";
 import { Select } from "@/components/ui/select";
+import { createPortal } from "react-dom";
+import { div } from "motion/react-client";
+import { on } from "events";
 
 type AccountType = "bank" | "cash" | "savings" | "other";
 type ConnectionStatus = "manual" | "connected" | "attention";
@@ -168,31 +171,83 @@ function ReconciliationBadge({
 function AccountMenu({
   accountName,
   opensUp = false,
+  open,
+  onOpenChange
 }: {
   accountName: string;
   opensUp?: boolean;
+  open?: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
+
+  const [position, setPosition] = useState({
+    top: 0,
+    bottom: 0,
+    right: 0,
+  });
+
+  const updatePosition = () => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+
+    if (!rect) return;
+    console.log("Button rect:", rect);
+
+    setPosition({
+      top: rect.top,
+      bottom: window.innerHeight - rect.bottom,
+      right: window.innerWidth - rect.right,
+    });
+  };
+
+  useEffect(() => {
+    const element = document.getElementById("app-portal-root");
+
+    setPortalRoot(element);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
 
-    function handlePointerDown(event: MouseEvent) {
-      if (ref.current && !ref.current.contains(event.target as Node)) setOpen(false);
+    updatePosition();
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+
+      if (
+        !buttonRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
+      ) {
+        onOpenChange(false);
+      }
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        onOpenChange(false);
+        buttonRef.current?.focus();
+      }
+    }
+
+    function handleScroll() {
+      onOpenChange(false);
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", handleScroll, true);
+
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", handleScroll, true);
     };
-  }, [open]);
+  }, [open, opensUp]);
 
   const actions = [
     { label: "Ver cuenta", icon: Wallet },
@@ -202,70 +257,86 @@ function AccountMenu({
   ];
 
   return (
-    <div ref={ref} className="relative">
+    <>
       <button
         type="button"
+        ref={buttonRef}
         aria-label={`Acciones de ${accountName}`}
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => onOpenChange(!open)}
         className="grid h-9 w-9 place-items-center rounded-lg text-faint transition-colors hover:bg-overlay hover:text-foreground"
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            initial={{
-                opacity: 0,
-                scale: 0.50,
-                y: opensUp ? 8 : -8,
-              }}
-            animate={{
-              opacity: 1,
-              scale: 1,
-              y: 0
-            }}
-            exit={{
-              opacity: 0,
-              scale: 0.50,
-              y: opensUp ? -8 : 8
-            }}
-            transition={{
-              type: "spring",
-              stiffness: 300,
-              damping: 30,
-            }}
+      {portalRoot && createPortal(
+        <div
+          ref={menuRef}
+            className="pointer-events-none fixed z-50 w-44"
             style={{
-              transformOrigin: opensUp
-                ? "bottom right"
-                : "top right",
+              top: opensUp ? undefined : position.top,
+              bottom: opensUp ? position.bottom : undefined,
+              right: position.right,
             }}
-            className={`absolute right-0 z-50 w-44 rounded-xl border border-border bg-surface p-1.5 shadow-2xl ${
-              opensUp ? "bottom-11" : "top-0"
-            }`}
-          >
-            {actions.map((action) => (
-              <button
-                key={action.label}
-                type="button"
-                onClick={() => setOpen(false)}
-                className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-overlay ${
-                  action.danger ? "text-red-400" : "text-muted-foreground hover:text-foreground"
-                }`}
+        >
+          <AnimatePresence>
+            {open && (
+              <motion.div
+                initial={{
+                    opacity: 0,
+                    scale: 0.50,
+                    y: opensUp ? -8 : 8
+                  }}
+                animate={{
+                  opacity: 1,
+                  scale: 1,
+                  y: 0
+                }}
+                exit={{
+                  opacity: 0,
+                  scale: 0.50,
+                  y: opensUp ? -8 : 8
+                }}
+                transition={{
+                  type: "spring",
+                  stiffness: 300,
+                  damping: 30,
+                }}
+                style={{
+                  transformOrigin: opensUp
+                    ? "bottom right"
+                    : "top right",
+                }}
+                className="pointer-events-auto rounded-xl border border-border bg-surface p-1.5 shadow-2xl"
               >
-                <action.icon className="h-4 w-4" />
-                {action.label}
-              </button>
-            ))}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+                {actions.map((action) => (
+                  <button
+                    key={action.label}
+                    type="button"
+                    onClick={() => onOpenChange(false)}
+                    className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-overlay ${
+                      action.danger
+                        ? "text-red-400"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    <action.icon className="h-4 w-4" />
+                    {action.label}
+                  </button>
+                ))}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>,
+        portalRoot
+      )}
+    </>
   );
 }
 
 function AccountsTable({ accounts: accountRows }: { accounts: FinancialAccount[] }) {
+  const [openDropDownId, setOpenDropDownId] = useState<string | null>(null);
+
   return (
     <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
       <div className="max-w-full overflow-x-auto">
@@ -329,7 +400,11 @@ function AccountsTable({ accounts: accountRows }: { accounts: FinancialAccount[]
                   <td className="z-10 px-3 py-4">
                     <AccountMenu
                       accountName={account.name}
-                      opensUp={index > 0}
+                      opensUp={index > 0 || accountRows.length - 1 === index}
+                      open={openDropDownId === account.id}
+                      onOpenChange={(isOpen) => {
+                        setOpenDropDownId(isOpen ? account.id : null);
+                      }}
                     />
                   </td>
                 </tr>

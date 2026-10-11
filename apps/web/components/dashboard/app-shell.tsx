@@ -18,6 +18,9 @@ function Shell({ children }: { children: ReactNode }) {
           {children}
         </main>
       </div>
+      
+      {/* Contenedor para los portales */}
+      <div id="app-portal-root" />
     </div>
   );
 }

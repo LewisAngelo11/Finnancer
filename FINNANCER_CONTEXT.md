@@ -327,6 +327,12 @@ Reportes
 Ajustes
 ```
 
+El apartado de Impuestos en el Sidebar y en la app se omitirá por ahora.
+
+Se mantendrá pero no debe implementarse nada relacionado a lo que engloba Impuestos.
+
+Apartado de Impuestos omitido por temas de complejidad para la primera versón de Finnancer
+
 ---
 
 # 7. Significado de cada módulo
@@ -461,7 +467,7 @@ Tampoco asumir que el usuario necesariamente es contador.
 
 ---
 
-# 13. Impuestos
+# 13. Impuestos (OMITIR)
 
 Impuestos agrupa las funciones fiscales.
 

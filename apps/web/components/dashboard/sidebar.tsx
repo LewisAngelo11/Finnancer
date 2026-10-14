@@ -73,16 +73,16 @@ const navItems: NavItem[] = [
       { label: "Balanza de comprobación", href: "/app/contabilidad/balanza", icon: Scale },
     ],
   },
-  {
-    label: "Impuestos",
-    icon: Percent,
-    children: [
-      { label: "Resumen fiscal", href: "/app/impuestos", icon: ClipboardList },
-      { label: "IVA", href: "/app/impuestos/iva", icon: BadgePercent },
-      { label: "ISR", href: "/app/impuestos/isr", icon: BadgeDollarSign },
-      { label: "Declaraciones", href: "/app/impuestos/declaraciones", icon: FileCheck2 },
-    ],
-  },
+  // {
+  //   label: "Impuestos",
+  //   icon: Percent,
+  //   children: [
+  //     { label: "Resumen fiscal", href: "/app/impuestos", icon: ClipboardList },
+  //     { label: "IVA", href: "/app/impuestos/iva", icon: BadgePercent },
+  //     { label: "ISR", href: "/app/impuestos/isr", icon: BadgeDollarSign },
+  //     { label: "Declaraciones", href: "/app/impuestos/declaraciones", icon: FileCheck2 },
+  //   ],
+  // },
   { label: "Reportes", icon: BarChart3, href: "/app/reportes" },
 ];
 

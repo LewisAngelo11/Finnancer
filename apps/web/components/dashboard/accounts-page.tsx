@@ -194,7 +194,6 @@ function AccountMenu({
     const rect = buttonRef.current?.getBoundingClientRect();
 
     if (!rect) return;
-    console.log("Button rect:", rect);
 
     setPosition({
       top: rect.top,
@@ -480,7 +479,7 @@ function AddAccountDialog({
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            transition={{ duration: 0.3, ease: "easeOut" }}
             className="relative max-h-full w-full overflow-y-auto sm:rounded-3xl border border-border bg-surface shadow-2xl sm:max-w-2xl"
           >
             <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-5 sm:px-7">

@@ -19,68 +19,20 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import React, { SetStateAction, useEffect, useRef, useState } from "react";
 
 import { DateInput } from "@/components/ui/date-input";
 import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { createPortal } from "react-dom";
-import { div } from "motion/react-client";
-import { on } from "events";
-
-type AccountType = "bank" | "cash" | "savings" | "other";
+import {
+  createFinancialAccount,
+  listFinancialAccounts,
+  type AccountType,
+  type FinancialAccount,
+} from "@/lib/services/accounts";
 type ConnectionStatus = "manual" | "connected" | "attention";
 type ReconciliationStatus = "reconciled" | "pending" | "none" | "not_applicable";
-
-type FinancialAccount = {
-  id: string;
-  name: string;
-  institution: string | null;
-  type: AccountType;
-  lastFour: string | null;
-  currency: "MXN" | "USD";
-  balance: number;
-  connectionStatus: ConnectionStatus;
-  reconciliationStatus: ReconciliationStatus;
-  reconciledUntil?: string;
-};
-
-// Mock data
-const accounts: FinancialAccount[] = [
-  {
-    id: "1",
-    name: "BBVA Empresa",
-    institution: "BBVA",
-    type: "bank",
-    lastFour: "4821",
-    currency: "MXN",
-    balance: 84500,
-    connectionStatus: "connected",
-    reconciliationStatus: "reconciled",
-    reconciledUntil: "30 sep 2026",
-  },
-  {
-    id: "2",
-    name: "Santander",
-    institution: "Santander",
-    type: "bank",
-    lastFour: "1028",
-    currency: "MXN",
-    balance: 31000,
-    connectionStatus: "manual",
-    reconciliationStatus: "pending",
-  },
-  {
-    id: "3",
-    name: "Caja",
-    institution: null,
-    type: "cash",
-    lastFour: null,
-    currency: "MXN",
-    balance: 12950,
-    connectionStatus: "manual",
-    reconciliationStatus: "not_applicable",
-  },
-];
 
 // Mock data
 const accountTypeLabels: Record<AccountType, string> = {
@@ -133,8 +85,12 @@ function ConnectionBadge({ status }: { status: ConnectionStatus }) {
 function ReconciliationBadge({
   account,
 }: {
-  account: FinancialAccount;
+  account: {
+    reconciliationStatus?: ReconciliationStatus;
+    reconciledUntil?: string;
+  };
 }) {
+  const status = account.reconciliationStatus ?? "none";
   const config = {
     reconciled: {
       label: account.reconciledUntil
@@ -158,7 +114,7 @@ function ReconciliationBadge({
       icon: Check,
       classes: "text-subtle",
     },
-  }[account.reconciliationStatus];
+  }[status];
 
   return (
     <span className={`inline-flex items-center gap-1.5 text-[11px] ${config.classes}`}>
@@ -359,7 +315,7 @@ function AccountsTable({ accounts: accountRows }: { accounts: FinancialAccount[]
                 style: "currency",
                 currency: account.currency,
                 minimumFractionDigits: 2,
-              }).format(account.balance);
+              }).format(account.current_balance);
 
               return (
                 <tr key={account.id} className="transition-colors hover:bg-overlay-soft">
@@ -381,7 +337,7 @@ function AccountsTable({ accounts: accountRows }: { accounts: FinancialAccount[]
                   <td className="px-5 py-4 text-muted-foreground">
                     <p className="whitespace-nowrap">{accountTypeLabels[account.type]}</p>
                     <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
-                      {account.lastFour ? `•••• ${account.lastFour}` : "Sin terminación"}
+                      {account.last_four ? `•••• ${account.last_four}` : "Sin terminación"}
                     </p>
                   </td>
                   <td className="whitespace-nowrap px-5 py-4 text-right">
@@ -391,10 +347,12 @@ function AccountsTable({ accounts: accountRows }: { accounts: FinancialAccount[]
                     <p className="mt-0.5 text-[10px] text-subtle">{account.currency}</p>
                   </td>
                   <td className="whitespace-nowrap px-5 py-4">
-                    <ConnectionBadge status={account.connectionStatus} />
+                    {/* <ConnectionBadge status={account.connectionStatus} /> */}
+                    Manual
                   </td>
                   <td className="whitespace-nowrap px-5 py-4">
-                    <ReconciliationBadge account={account} />
+                    {/* <ReconciliationBadge account={account} /> */}
+                    Pendiente
                   </td>
                   <td className="z-10 px-3 py-4">
                     <AccountMenu
@@ -409,6 +367,69 @@ function AccountsTable({ accounts: accountRows }: { accounts: FinancialAccount[]
                 </tr>
               );
             })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function AccountsTableSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Cargando cuentas"
+      className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
+    >
+      <div className="max-w-full overflow-x-auto">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
+              <th className="px-5 py-3.5 font-medium">Cuenta</th>
+              <th className="px-5 py-3.5 font-medium">Tipo y terminación</th>
+              <th className="px-5 py-3.5 text-right font-medium">Saldo actual</th>
+              <th className="px-5 py-3.5 font-medium">Conexión</th>
+              <th className="px-5 py-3.5 font-medium">Conciliación</th>
+              <th className="sticky right-0">
+                <span className="sr-only">Acciones</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {Array.from({ length: 3 }, (_, index) => (
+              <tr key={index}>
+                <td className="px-5 py-4">
+                  <div className="flex items-center gap-3">
+                    <Skeleton width={36} height={36} radius={12} />
+                    <div className="space-y-2">
+                      <Skeleton width={140} height={14} />
+                      <Skeleton width={88} height={10} />
+                    </div>
+                  </div>
+                </td>
+                <td className="px-5 py-4">
+                  <div className="space-y-2">
+                    <Skeleton width={112} height={14} />
+                    <Skeleton width={72} height={10} />
+                  </div>
+                </td>
+                <td className="px-5 py-4">
+                  <div className="flex flex-col items-end gap-2">
+                    <Skeleton width={96} height={16} />
+                    <Skeleton width={36} height={10} />
+                  </div>
+                </td>
+                <td className="px-5 py-4">
+                  <Skeleton width={72} height={24} radius={999} />
+                </td>
+                <td className="px-5 py-4">
+                  <Skeleton width={88} height={14} />
+                </td>
+                <td className="px-3 py-4">
+                  <Skeleton width={36} height={36} radius={8} />
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -440,13 +461,60 @@ function EmptyAccounts({ onAdd }: { onAdd: () => void }) {
 
 function AddAccountDialog({
   open,
+  setAccounts,
   onClose,
 }: {
   open: boolean;
+  setAccounts: React.Dispatch<SetStateAction<FinancialAccount[]>>;
   onClose: () => void;
 }) {
+  const [accountName, setAccountName] = useState<string>("");
+  const [institution, setInstitution] = useState<string>("");
   const [accountType, setAccountType] = useState<AccountType>("bank");
+  const [balanceText, setBalanceText] = useState<string>("");
+  const [balance, setBalance] = useState<number | null>(null);
+  const [lastFour, setLastFour] = useState<string | null>(null);
+
   const showsLastFour = accountType === "bank" || accountType === "savings";
+
+  const formatBalance = (raw: string) => {
+    const digits = raw.replace(/\D/g, "").slice(0, 14);
+    if (!digits) return { text: "", value: null };
+
+    const cents = Number(digits);
+    const value = cents / 100;
+
+    return {
+      text: new Intl.NumberFormat("es-MX", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(value),
+      value,
+    };
+  }
+
+  const handleSumbit = async (event: React.ChangeEvent<HTMLFormElement>) => {
+    const formData = new FormData(event.currentTarget);
+    const balanceDate = formData.get("account-balance-date");
+
+    try {
+      await createFinancialAccount({
+        name: accountName,
+        institution,
+        type: accountType,
+        currency: "MXN",
+        last_four: lastFour,
+        opening_balance: balance,
+        opening_balance_date: balanceDate,
+      });
+
+      alert("¡Éxito!");
+      const financialAccounts = await listFinancialAccounts();
+      setAccounts(financialAccounts);
+    } catch (error) {
+
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -504,6 +572,7 @@ function AddAccountDialog({
             <form
               onSubmit={(event) => {
                 event.preventDefault();
+                handleSumbit(event);
                 onClose();
               }}
               className="p-5 sm:p-7"
@@ -516,8 +585,11 @@ function AddAccountDialog({
                   <input
                     id="account-name"
                     required
-                    placeholder="BBVA Empresa"
+                    placeholder="Nombre de la cuenta"
+                    maxLength={80}
                     className={inputClasses}
+                    value={accountName}
+                    onChange={(event) => setAccountName(event.target.value)}
                   />
                 </div>
 
@@ -528,8 +600,11 @@ function AddAccountDialog({
                     </label>
                     <input
                       id="account-institution"
-                      placeholder="BBVA"
+                      placeholder="Nombre del banco"
+                      maxLength={80}
                       className={inputClasses}
+                      value={institution}
+                      onChange={(event) => setInstitution(event.target.value)}
                     />
                   </div>
                   <div>
@@ -581,8 +656,13 @@ function AddAccountDialog({
                           id="account-last-four"
                           inputMode="numeric"
                           maxLength={4}
-                          placeholder="4821"
+                          placeholder="0000"
                           className={inputClasses}
+                          value={lastFour ?? ""}
+                          onChange={(event) => {
+                            const numericValue = event.target.value.replace(/[^0-9]/g, '');
+                            setLastFour(numericValue);
+                          }}
                         />
                       </motion.div>
                     ) : (
@@ -607,6 +687,12 @@ function AddAccountDialog({
                       inputMode="decimal"
                       placeholder="$0.00"
                       className={inputClasses}
+                      value={balanceText}
+                      onChange={(event) => {
+                        const next = formatBalance(event.target.value);
+                        setBalanceText(next.text);
+                        setBalance(next.value);
+                      }}
                     />
                     <p className="mt-2 text-xs leading-relaxed text-subtle">
                       Ingresa el saldo que tenía esta cuenta cuando comenzaste a registrarla en Finnancer.
@@ -650,7 +736,25 @@ function AddAccountDialog({
 
 export function AccountsPage() {
   const [showAddAccount, setShowAddAccount] = useState(false);
-  const totalBalance = accounts.reduce((total, account) => total + account.balance, 0);
+  const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
+  const [loadingAccounts, setLoadingAccounts] = useState(true);
+
+  const getFinancialAccounts = async () => {
+    try {
+      const financialAccounts = await listFinancialAccounts();
+      setAccounts(financialAccounts);
+    } catch (error) {
+
+    } finally {
+      setLoadingAccounts(false);
+    }
+  }
+
+  useEffect(() => {
+    getFinancialAccounts();
+  },[]);
+
+  const totalBalance = accounts.reduce((total, account) => total + account.current_balance, 0);
 
   return (
     <>
@@ -678,26 +782,72 @@ export function AccountsPage() {
             <CircleDollarSign className="h-4 w-4 text-primary" />
             Saldo total
           </p>
-          <p className="mt-2 font-display text-2xl font-bold tracking-tight">
-            {currencyFormatter.format(totalBalance)}
-          </p>
-          <p className="mt-1 text-xs text-subtle">MXN entre todas tus cuentas</p>
+          <AnimatePresence mode="wait" initial={false}>
+            {loadingAccounts ? (
+              <motion.div
+                key="balance-loading"
+                role="status"
+                aria-label="Cargando saldo total"
+                className="mt-2 space-y-2"
+                exit={{ opacity: 0, y: -2 }}
+                transition={{ duration: 0.15, ease: "easeOut" }}
+              >
+                <Skeleton width={148} height={32} radius={8} />
+                <Skeleton width={168} height={12} radius={6} />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="balance-loaded"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+              >
+                <p className="mt-2 font-display text-2xl font-bold tracking-tight">
+                  {currencyFormatter.format(totalBalance)}
+                </p>
+                <p className="mt-1 text-xs text-subtle">MXN entre todas tus cuentas</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
         <div className="border-t border-border p-5 sm:border-l sm:border-t-0 sm:p-6">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <Building2 className="h-4 w-4 text-primary" />
             Cuentas activas
           </p>
-          <p className="mt-2 font-display text-2xl font-bold tracking-tight">{accounts.length}</p>
-          <p className="mt-1 text-xs text-subtle">2 bancarias · 1 efectivo</p>
+          <AnimatePresence mode="wait" initial={false}>
+            {loadingAccounts ? (
+              <motion.div
+                key="active-accounts-loading"
+                role="status"
+                aria-label="Cargando cuentas activas"
+                className="mt-2 space-y-2"
+                exit={{ opacity: 0, y: -2 }}
+                transition={{ duration: 0.15, ease: "easeOut" }}
+              >
+                <Skeleton width={48} height={32} radius={8} />
+                <Skeleton width={132} height={12} radius={6} />
+              </motion.div>
+            ) : (
+              <motion.div
+                key="active-accounts-loaded"
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+              >
+                <p className="mt-2 font-display text-2xl font-bold tracking-tight">{accounts.length}</p>
+                <p className="mt-1 text-xs text-subtle">0 bancarias · 0 efectivo</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
         <div className="border-t border-border p-5 sm:border-l sm:border-t-0 sm:p-6">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <CalendarCheck2 className="h-4 w-4 text-primary" />
             Última conciliación
           </p>
-          <p className="mt-2 font-display text-2xl font-bold tracking-tight">30 sep 2026</p>
-          <p className="mt-1 text-xs text-subtle">BBVA Empresa</p>
+          <p className="mt-2 font-display text-2xl font-bold tracking-tight">Sin conciliaciones</p>
+          <p className="mt-1 text-xs text-subtle">Sin institución</p>
         </div>
       </section>
 
@@ -709,14 +859,42 @@ export function AccountsPage() {
           </div>
         </div>
 
-        {accounts.length > 0 ? (
-          <AccountsTable accounts={accounts} />
-        ) : (
-          <EmptyAccounts onAdd={() => setShowAddAccount(true)} />
-        )}
+        <AnimatePresence mode="wait" initial={false}>
+          {loadingAccounts ? (
+            <motion.div
+              key="accounts-table-loading"
+              exit={{ opacity: 0, y: -2 }}
+              transition={{ duration: 0.15, ease: "easeOut" }}
+            >
+              <AccountsTableSkeleton />
+            </motion.div>
+          ) : accounts.length > 0 ? (
+            <motion.div
+              key="accounts-table-loaded"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+            >
+              <AccountsTable accounts={accounts} />
+            </motion.div>
+          ) : (
+            <motion.div
+              key="accounts-table-empty"
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+            >
+              <EmptyAccounts onAdd={() => setShowAddAccount(true)} />
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
-      <AddAccountDialog open={showAddAccount} onClose={() => setShowAddAccount(false)} />
+      <AddAccountDialog
+        open={showAddAccount}
+        setAccounts={setAccounts}
+        onClose={() => setShowAddAccount(false)}
+      />
     </>
   );
 }

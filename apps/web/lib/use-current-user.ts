@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { User } from "@/lib/user";
+import { getCurrentUser } from "@/lib/services/auth";
 
 type UseCurrentUserResult = {
   user: User | null;
@@ -17,9 +18,8 @@ export function useCurrentUser(): UseCurrentUserResult {
 
     (async () => {
       try {
-        const response = await fetch("/api/auth/me", { cache: "no-store" });
-        const data = await response.json().catch(() => ({}));
-        if (!cancelled) setUser(data.user ?? null);
+        const currentUser = await getCurrentUser();
+        if (!cancelled) setUser(currentUser);
       } catch {
         if (!cancelled) setUser(null);
       } finally {

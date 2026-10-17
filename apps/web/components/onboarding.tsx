@@ -28,6 +28,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { markSessionActive } from "@/lib/session";
+import { completeOnboarding } from "@/lib/services/onboarding";
 import {
   PLANS,
   recommendPlan,
@@ -349,31 +350,16 @@ export function Onboarding() {
     setFinalizing(true);
 
     try {
-      const response = await fetch("/api/onboarding", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          scope,
-          personalDetail,
-          businessDetail,
-          teamSize,
-          recommendedPlan: recommended,
-          selectedPlan,
-          financialSpaceName: financialSpaceName.trim(),
-          financialSpaceType: resolvedFinancialSpaceType,
-        }),
+      await completeOnboarding({
+        scope,
+        personalDetail,
+        businessDetail,
+        teamSize,
+        recommendedPlan: recommended,
+        selectedPlan,
+        financialSpaceName: financialSpaceName.trim(),
+        financialSpaceType: resolvedFinancialSpaceType,
       });
-
-      const result: unknown = await response.json().catch(() => null);
-      const responseError =
-        result &&
-        typeof result === "object" &&
-        "error" in result &&
-        typeof result.error === "string"
-          ? result.error
-          : "No se pudo completar el onboarding.";
-
-      if (!response.ok) throw new Error(responseError);
     } catch (error) {
       setFinalizeError(
         error instanceof Error

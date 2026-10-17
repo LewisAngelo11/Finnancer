@@ -7,6 +7,12 @@ import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { useTheme, type Theme } from "../theme-provider";
 import { clearSessionActive } from "@/lib/session";
+import { logout } from "@/lib/services/auth";
+import {
+  getCurrentFinancialSpace,
+  updateCurrentFinancialSpace,
+  type FinancialSpace,
+} from "@/lib/services/financial-spaces";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function Card({
@@ -159,13 +165,6 @@ function AppearanceToggle() {
   );
 }
 
-type FinancialSpace = {
-  id: string;
-  name: string;
-  type: "personal" | "business";
-  role: "owner" | "admin" | "member" | "viewer";
-};
-
 function FinancialSpaceSettings() {
   const [financialSpace, setFinancialSpace] = useState<FinancialSpace | null>(null);
   const [name, setName] = useState("");
@@ -181,14 +180,8 @@ function FinancialSpaceSettings() {
 
     void (async () => {
       try {
-        const response = await fetch("/api/financial-spaces/current", {
-          cache: "no-store",
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.error ?? "No pudimos cargar el espacio.");
+        const nextSpace = await getCurrentFinancialSpace();
         if (cancelled) return;
-
-        const nextSpace = (data.financialSpace ?? null) as FinancialSpace | null;
         setFinancialSpace(nextSpace);
         if (nextSpace) {
           setName(nextSpace.name);
@@ -221,17 +214,16 @@ function FinancialSpaceSettings() {
     setSuccess(null);
 
     try {
-      const response = await fetch("/api/financial-spaces/current", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: financialSpace.id, name, type, password }),
+      const updatedSpace = await updateCurrentFinancialSpace({
+        id: financialSpace.id,
+        name,
+        type,
+        password,
       });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error ?? "No pudimos guardar los cambios.");
 
-      setFinancialSpace(data.financialSpace as FinancialSpace);
-      setName(data.financialSpace.name);
-      setType(data.financialSpace.type);
+      setFinancialSpace(updatedSpace.financialSpace);
+      setName(updatedSpace.financialSpace.name);
+      setType(updatedSpace.financialSpace.type);
       setPassword("");
       setSuccess("Espacio financiero actualizado correctamente.");
     } catch (saveError) {
@@ -386,7 +378,7 @@ export function SettingsView() {
   function handleLogout() {
     void (async () => {
       try {
-        await fetch("/api/auth/logout", { method: "POST" });
+        await logout();
       } finally {
         clearSessionActive();
         router.replace("/");

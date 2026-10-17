@@ -16,6 +16,8 @@ import { AuthModalShell, type ModalOrigin } from "./auth-modal-shell";
 import { SocialAuth } from "./social-auth";
 import { Logo } from "./logo";
 import { markSessionActive } from "@/lib/session";
+import { ApiError } from "@/lib/services/api";
+import { register } from "@/lib/services/auth";
 
 type RegisterModalProps = {
   open: boolean;
@@ -47,18 +49,7 @@ export function RegisterModal({
     setError(null);
 
     try {
-      const response = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        setError(data.error ?? "No se pudo crear la cuenta. Inténtalo de nuevo.");
-        return;
-      }
+      const data = await register({ name, email, password });
 
       if (data.needsEmailConfirmation) {
         setConfirmationSent(email);
@@ -67,8 +58,12 @@ export function RegisterModal({
 
       markSessionActive();
       router.replace("/onboarding");
-    } catch {
-      setError("No se pudo conectar con el servidor. Inténtalo de nuevo.");
+    } catch (error) {
+      setError(
+        error instanceof ApiError
+          ? error.message
+          : "No se pudo conectar con el servidor. Inténtalo de nuevo.",
+      );
     } finally {
       setLoading(false);
     }

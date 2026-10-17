@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { clearSessionActive } from "@/lib/session";
+import { logout } from "@/lib/services/auth";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function UserMenu() {
@@ -48,7 +49,7 @@ export function UserMenu() {
   function handleLogout() {
     void (async () => {
       try {
-        await fetch("/api/auth/logout", { method: "POST" });
+        await logout();
       } finally {
         clearSessionActive();
         setOpen(false);

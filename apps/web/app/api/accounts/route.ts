@@ -39,7 +39,7 @@ async function getAllActiveFinancialAccounts(
 ) {
     const { data, error } = await supabase
         .from("financial_accounts")
-        .select("id, name, opening_balance, type, institution, last_four, currency")
+        .select("id, name, opening_balance, opening_balance_date, type, institution, last_four, currency")
         .eq("financial_space_id", financial_space_id)
         .is("archived_at", null)
         .order("created_at", { ascending: true })
@@ -68,12 +68,28 @@ function isValidFourDigits(value: unknown): value is string {
     return typeof value === "string" && /^\d{4}$/.test(value);
 }
 
-function isValidOpeningBalance(opening_balance: unknown): opening_balance is number {
-    return typeof opening_balance === "number" && opening_balance >= 0;
+function isMoneyAmount(value: unknown): value is number {
+    if (typeof value !== "number" || !Number.isFinite(value)) return false;
+    if (Math.abs(value) >= 1_000_000_000_000) return false;
+
+    return Math.abs(value * 100 - Math.round(value * 100)) < 0.001;
 }
 
-function isValidOpeningDate(opening_date: unknown): opening_date is string {
-    return typeof opening_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(opening_date);
+function isRealDate(value: unknown): value is string {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+
+    const [year, month, day] = value.split("-").map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    return date.getUTCFullYear() === year
+        && date.getUTCMonth() === month - 1
+        && date.getUTCDate() === day;
+}
+
+function todayInMexico() {
+    return new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Mexico_City",
+    }).format(new Date());
 }
 
 export async function GET() {
@@ -111,10 +127,15 @@ export async function GET() {
     const incomes = 0;
     const expenses = 0;
 
-    const accountsCurrentBalance = accounts?.map(a => ({
-        ...a,
-        current_balance: a.opening_balance + incomes - expenses
-    }))
+    const accountsCurrentBalance = accounts?.map(a => {
+        const openingBalance = Number(a.opening_balance);
+
+        return {
+            ...a,
+            opening_balance: openingBalance,
+            current_balance: openingBalance + incomes - expenses,
+        };
+    })
 
     return Response.json({ accountsCurrentBalance }, { status: 200 });
 }
@@ -160,11 +181,19 @@ export async function POST(request: NextRequest) {
     if (!isCorrectName(body.name)
         || !isCurrency(body.currency)
         || !isValidType(body.type)
-        || !isValidOpeningBalance(body.opening_balance)
-        || !isValidOpeningDate(body.opening_balance_date)
+        || !isMoneyAmount(body.opening_balance)
+        || !isRealDate(body.opening_balance_date)
         || body.currency !== "MXN"
     ) {
         return Response.json({ error: "Datos de la cuenta no válidos." }, { status: 400 });
+    }
+
+    if (body.type === "cash" && body.opening_balance < 0) {
+        return Response.json({ error: "El efectivo no puede tener un saldo negativo." }, { status: 400 });
+    }
+
+    if (body.opening_balance_date > todayInMexico()) {
+        return Response.json({ error: "La fecha del saldo no puede ser futura." }, { status: 400 });
     }
 
     const institutionName = body.institution ? body.institution : null
@@ -197,4 +226,124 @@ export async function POST(request: NextRequest) {
     }
 
     return Response.json({ account }, { status: 201 });
+}
+
+export async function PATCH(request: NextRequest) {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+
+    if (!data.user) {
+        return Response.json({ error: "No has iniciado sesión." }, { status: 401 });
+    }
+
+    const currentMembership = await getCurrentMembership(supabase, data.user.id);
+    const role = currentMembership.membership?.role;
+    const financialSpaceId = currentMembership.membership?.financial_space_id;
+
+    if (!role || !financialSpaceId) {
+        return Response.json({ error: "No tienes una membresía activa." }, { status: 403 });
+    }
+
+    if (role !== "owner" && role !== "admin") {
+        return Response.json({ error: "No tienes permisos suficientes." }, { status: 403 });
+    }
+
+    let body: {
+        id?: unknown;
+        name?: unknown;
+        institution?: unknown;
+        last_four?: unknown;
+        opening_balance?: unknown;
+        opening_balance_date?: unknown;
+    };
+
+    try {
+        const payload: unknown = await request.json();
+
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+            return Response.json({ error: "El cuerpo de la solicitud no es válido." }, { status: 400 });
+        }
+
+        body = payload;
+    } catch {
+        return Response.json({ error: "Solicitud inválida." }, { status: 400 });
+    }
+
+    if (typeof body.id !== "string") {
+        return Response.json({ error: "Datos de la cuenta no válidos." }, { status: 400 });
+    }
+
+    const { data: existing, error: existingError } = await supabase
+        .from("financial_accounts")
+        .select("id, type")
+        .eq("id", body.id)
+        .eq("financial_space_id", financialSpaceId)
+        .is("archived_at", null)
+        .maybeSingle();
+
+    if (existingError) {
+        return Response.json({ error: "No se pudo actualizar la cuenta." }, { status: 500 });
+    }
+
+    if (!existing) {
+        return Response.json({ error: "No encontramos esa cuenta." }, { status: 404 });
+    }
+
+    if (!isCorrectName(body.name) || !isMoneyAmount(body.opening_balance) || !isRealDate(body.opening_balance_date)) {
+        return Response.json({ error: "Datos de la cuenta no válidos." }, { status: 400 });
+    }
+
+    if (existing.type === "cash" && body.opening_balance < 0) {
+        return Response.json({ error: "El efectivo no puede tener un saldo negativo." }, { status: 400 });
+    }
+
+    if (body.opening_balance_date > todayInMexico()) {
+        return Response.json({ error: "La fecha del saldo no puede ser futura." }, { status: 400 });
+    }
+
+    const institution = existing.type === "cash" || typeof body.institution !== "string"
+        ? null
+        : body.institution.trim() || null;
+
+    if (institution !== null && institution.length > 80) {
+        return Response.json({ error: "Datos de la cuenta no válidos." }, { status: 400 });
+    }
+
+    let lastFour: string | null = null;
+
+    if (existing.type === "bank" || existing.type === "savings") {
+        if (typeof body.last_four === "string" && body.last_four.length > 0) {
+            if (!isValidFourDigits(body.last_four)) {
+                return Response.json({ error: "Datos de la cuenta no válidos." }, { status: 400 });
+            }
+
+            lastFour = body.last_four;
+        }
+    }
+
+    const { data: account, error: accountError } = await supabase
+        .from("financial_accounts")
+        .update({
+            name: body.name.trim(),
+            institution,
+            last_four: lastFour,
+            opening_balance: body.opening_balance,
+            opening_balance_date: body.opening_balance_date,
+        })
+        .eq("id", existing.id)
+        .select("id, name, opening_balance, opening_balance_date, type, institution, last_four, currency")
+        .single();
+
+    if (accountError) {
+        if (accountError.code === "23505") {
+            return Response.json(
+                { error: "Ya tienes una cuenta activa con ese nombre." },
+                { status: 409 },
+            );
+        }
+
+        return Response.json({ error: "No se pudo actualizar la cuenta." }, { status: 500 });
+    }
+
+    return Response.json({ account }, { status: 200 });
 }

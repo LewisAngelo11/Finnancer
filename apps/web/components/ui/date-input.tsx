@@ -18,7 +18,15 @@ type DateInputProps = {
   id: string;
   required?: boolean;
   openDown?: boolean;
+  defaultValue?: string;
 };
+
+function isoToDisplay(value?: string) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? "");
+  if (!match) return "";
+
+  return `${match[3]}/${match[2]}/${match[1]}`;
+}
 
 const WEEK_DAYS = ["LU", "MA", "MI", "JU", "VI", "SÁ", "DO"];
 
@@ -102,12 +110,14 @@ export function DateInput({
   id,
   required = false,
   openDown = false,
+  defaultValue,
 }: DateInputProps) {
   const reduceMotion = useReducedMotion();
+  const initialValue = isoToDisplay(defaultValue);
 
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(initialValue);
   const [open, setOpen] = useState(false);
-  const [cursor, setCursor] = useState(() => new Date());
+  const [cursor, setCursor] = useState(() => parseDate(initialValue) ?? new Date());
 
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);

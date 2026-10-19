@@ -28,6 +28,7 @@ import { createPortal } from "react-dom";
 import {
   createFinancialAccount,
   listFinancialAccounts,
+  updateFinancialAccount,
   type AccountType,
   type FinancialAccount,
 } from "@/lib/services/accounts";
@@ -128,12 +129,14 @@ function AccountMenu({
   accountName,
   opensUp = false,
   open,
-  onOpenChange
+  onOpenChange,
+  onEdit,
 }: {
   accountName: string;
   opensUp?: boolean;
   open?: boolean;
   onOpenChange: (open: boolean) => void;
+  onEdit: () => void;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -206,7 +209,7 @@ function AccountMenu({
 
   const actions = [
     { label: "Ver cuenta", icon: Wallet },
-    { label: "Editar", icon: Pencil },
+    { label: "Editar", icon: Pencil, onSelect: onEdit },
     { label: "Conciliar", icon: Scale },
     { label: "Archivar", icon: Archive, danger: true },
   ];
@@ -268,7 +271,10 @@ function AccountMenu({
                   <button
                     key={action.label}
                     type="button"
-                    onClick={() => onOpenChange(false)}
+                    onClick={() => {
+                      onOpenChange(false);
+                      action.onSelect?.();
+                    }}
                     className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-overlay ${
                       action.danger
                         ? "text-red-400"
@@ -289,7 +295,13 @@ function AccountMenu({
   );
 }
 
-function AccountsTable({ accounts: accountRows }: { accounts: FinancialAccount[] }) {
+function AccountsTable({
+  accounts: accountRows,
+  onEdit,
+}: {
+  accounts: FinancialAccount[];
+  onEdit: (account: FinancialAccount) => void;
+}) {
   const [openDropDownId, setOpenDropDownId] = useState<string | null>(null);
 
   return (
@@ -362,6 +374,7 @@ function AccountsTable({ accounts: accountRows }: { accounts: FinancialAccount[]
                       onOpenChange={(isOpen) => {
                         setOpenDropDownId(isOpen ? account.id : null);
                       }}
+                      onEdit={() => onEdit(account)}
                     />
                   </td>
                 </tr>
@@ -459,21 +472,37 @@ function EmptyAccounts({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+function formatStoredBalance(amount: number) {
+  return new Intl.NumberFormat("es-MX", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
 function AddAccountDialog({
   open,
+  account,
   setAccounts,
   onClose,
 }: {
   open: boolean;
+  account: FinancialAccount | null;
   setAccounts: React.Dispatch<SetStateAction<FinancialAccount[]>>;
   onClose: () => void;
 }) {
-  const [accountName, setAccountName] = useState<string>("");
-  const [institution, setInstitution] = useState<string>("");
-  const [accountType, setAccountType] = useState<AccountType>("bank");
-  const [balanceText, setBalanceText] = useState<string>("");
-  const [balance, setBalance] = useState<number | null>(null);
-  const [lastFour, setLastFour] = useState<string | null>(null);
+  const editing = account !== null;
+  const [accountName, setAccountName] = useState(account?.name ?? "");
+  const [institution, setInstitution] = useState(account?.institution ?? "");
+  const [accountType, setAccountType] = useState<AccountType>(account?.type ?? "bank");
+  const [balanceText, setBalanceText] = useState(
+    account ? formatStoredBalance(Number(account.opening_balance)) : "",
+  );
+  const [balance, setBalance] = useState<number | null>(
+    account ? Number(account.opening_balance) : null,
+  );
+  const [lastFour, setLastFour] = useState<string | null>(account?.last_four ?? null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const showsLastFour = accountType === "bank" || accountType === "savings";
 
@@ -493,26 +522,45 @@ function AddAccountDialog({
     };
   }
 
-  const handleSumbit = async (event: React.ChangeEvent<HTMLFormElement>) => {
+  const handleSumbit = async (event: React.SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving) return;
+
     const formData = new FormData(event.currentTarget);
     const balanceDate = formData.get("account-balance-date");
+    const accountInput = {
+      name: accountName,
+      institution: accountType === "cash" ? "" : institution,
+      last_four: showsLastFour && lastFour ? lastFour : null,
+      opening_balance: balance,
+      opening_balance_date: balanceDate,
+    };
+
+    setSaving(true);
+    setError(null);
 
     try {
-      await createFinancialAccount({
-        name: accountName,
-        institution,
-        type: accountType,
-        currency: "MXN",
-        last_four: lastFour,
-        opening_balance: balance,
-        opening_balance_date: balanceDate,
-      });
+      if (account) {
+        await updateFinancialAccount({ id: account.id, ...accountInput });
+      } else {
+        await createFinancialAccount({
+          ...accountInput,
+          type: accountType,
+          currency: "MXN",
+        });
+      }
 
-      alert("¡Éxito!");
       const financialAccounts = await listFinancialAccounts();
       setAccounts(financialAccounts);
-    } catch (error) {
-
+      onClose();
+    } catch (submitError) {
+      setError(
+        submitError instanceof Error
+          ? submitError.message
+          : "No se pudo guardar la cuenta.",
+      );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -553,10 +601,12 @@ function AddAccountDialog({
             <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-5 sm:px-7">
               <div>
                 <h2 id="add-account-title" className="font-display text-xl font-bold">
-                  Agregar cuenta
+                  {editing ? "Editar cuenta" : "Agregar cuenta"}
                 </h2>
                 <p className="mt-1 text-sm text-subtle">
-                  Registra dónde administras tu dinero.
+                  {editing
+                    ? "Actualiza los datos de esta cuenta."
+                    : "Registra dónde administras tu dinero."}
                 </p>
               </div>
               <button
@@ -570,11 +620,7 @@ function AddAccountDialog({
             </div>
 
             <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                handleSumbit(event);
-                onClose();
-              }}
+              onSubmit={handleSumbit}
               className="p-5 sm:p-7"
             >
               <div className="space-y-5">
@@ -602,8 +648,9 @@ function AddAccountDialog({
                       id="account-institution"
                       placeholder="Nombre del banco"
                       maxLength={80}
-                      className={inputClasses}
-                      value={institution}
+                      disabled={accountType === "cash"}
+                      className={`${inputClasses} disabled:cursor-not-allowed disabled:opacity-60`}
+                      value={accountType === "cash" ? "" : institution}
                       onChange={(event) => setInstitution(event.target.value)}
                     />
                   </div>
@@ -614,14 +661,24 @@ function AddAccountDialog({
                     <Select
                       id="account-type"
                       label="Tipo de cuenta"
-                      defaultValue="bank"
-                      onValueChange={(value) => setAccountType(value as AccountType)}
+                      defaultValue={accountType}
+                      disabled={editing}
+                      onValueChange={(value) => {
+                        const nextType = value as AccountType;
+                        setAccountType(nextType);
+                        if (nextType === "cash") setInstitution("");
+                      }}
                       options={Object.entries(accountTypeLabels).map(([value, label]) => ({
                         value,
                         label,
                       }))}
                       icon={CreditCard}
                     />
+                    {editing && (
+                      <p className="mt-2 text-xs leading-relaxed text-subtle">
+                        El tipo de cuenta no se puede cambiar.
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -634,6 +691,7 @@ function AddAccountDialog({
                       id="account-currency"
                       label="Moneda"
                       defaultValue="MXN"
+                      disabled={editing}
                       options={[
                         { value: "MXN", label: "MXN · Peso mexicano" },
                       ]}
@@ -702,13 +760,22 @@ function AddAccountDialog({
                     <label htmlFor="account-balance-date" className={labelClasses}>
                       Fecha del saldo
                     </label>
-                    <DateInput id="account-balance-date" required openDown />
+                    <DateInput
+                      id="account-balance-date"
+                      required
+                      openDown
+                      defaultValue={account?.opening_balance_date}
+                    />
                     <p className="mt-2 text-xs leading-relaxed text-subtle">
                       Finnancer comenzará a calcular los movimientos de esta cuenta a partir de esta fecha.
                     </p>
                   </div>
                 </div>
               </div>
+
+              {error && (
+                <p role="alert" className="mt-5 text-sm text-red-400">{error}</p>
+              )}
 
               <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
                 <button
@@ -720,10 +787,11 @@ function AddAccountDialog({
                 </button>
                 <button
                   type="submit"
-                  className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover"
+                  disabled={saving}
+                  className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <Plus className="h-4 w-4" />
-                  Agregar cuenta
+                  {editing ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                  {saving ? "Guardando..." : editing ? "Guardar cambios" : "Agregar cuenta"}
                 </button>
               </div>
             </form>
@@ -736,6 +804,8 @@ function AddAccountDialog({
 
 export function AccountsPage() {
   const [showAddAccount, setShowAddAccount] = useState(false);
+  const [editingAccount, setEditingAccount] = useState<FinancialAccount | null>(null);
+  const [formSession, setFormSession] = useState(0);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
 
@@ -768,7 +838,11 @@ export function AccountsPage() {
         </div>
         <button
           type="button"
-          onClick={() => setShowAddAccount(true)}
+          onClick={() => {
+            setEditingAccount(null);
+            setFormSession((session) => session + 1);
+            setShowAddAccount(true);
+          }}
           className="btn-glow inline-flex items-center justify-center gap-2 self-start rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover sm:self-auto"
         >
           <Plus className="h-4 w-4" />
@@ -875,7 +949,14 @@ export function AccountsPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
             >
-              <AccountsTable accounts={accounts} />
+              <AccountsTable
+                accounts={accounts}
+                onEdit={(account) => {
+                  setShowAddAccount(false);
+                  setEditingAccount(account);
+                  setFormSession((session) => session + 1);
+                }}
+              />
             </motion.div>
           ) : (
             <motion.div
@@ -884,16 +965,25 @@ export function AccountsPage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
             >
-              <EmptyAccounts onAdd={() => setShowAddAccount(true)} />
+              <EmptyAccounts onAdd={() => {
+                setEditingAccount(null);
+                setFormSession((session) => session + 1);
+                setShowAddAccount(true);
+              }} />
             </motion.div>
           )}
         </AnimatePresence>
       </section>
 
       <AddAccountDialog
-        open={showAddAccount}
+        key={formSession}
+        open={showAddAccount || editingAccount !== null}
+        account={editingAccount}
         setAccounts={setAccounts}
-        onClose={() => setShowAddAccount(false)}
+        onClose={() => {
+          setShowAddAccount(false);
+          setEditingAccount(null);
+        }}
       />
     </>
   );

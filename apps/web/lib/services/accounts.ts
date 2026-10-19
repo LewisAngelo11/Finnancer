@@ -9,6 +9,8 @@ export type FinancialAccount = {
   type: AccountType;
   last_four: string | null;
   currency: "MXN" | "USD";
+  opening_balance: number;
+  opening_balance_date: string;
   current_balance: number;
 };
 
@@ -37,5 +39,15 @@ export function createFinancialAccount(input: CreateFinancialAccountInput) {
     "/api/accounts",
     { method: "POST", body: input },
     "No se pudo crear la cuenta.",
+  );
+}
+
+export function updateFinancialAccount(
+  input: Omit<CreateFinancialAccountInput, "type" | "currency"> & { id: string },
+) {
+  return apiRequest<{ account: FinancialAccount }>(
+    "/api/accounts",
+    { method: "PATCH", body: input },
+    "No se pudo actualizar la cuenta.",
   );
 }

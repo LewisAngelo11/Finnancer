@@ -17,6 +17,7 @@ type SelectProps = {
   icon?: ComponentType<{ className?: string }>;
   compact?: boolean;
   required?: boolean;
+  disabled?: boolean;
   onValueChange?: (value: string) => void;
 };
 
@@ -28,6 +29,7 @@ export function Select({
   icon: Icon,
   compact = false,
   required = false,
+  disabled = false,
   onValueChange,
 }: SelectProps) {
   const generatedId = useId();
@@ -90,6 +92,8 @@ export function Select({
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
+    if (disabled) return;
+
     const navigationKeys = ["ArrowDown", "ArrowUp", "Home", "End"];
 
     if (navigationKeys.includes(event.key)) {
@@ -184,9 +188,11 @@ export function Select({
     compact
       ? "bg-surface px-3.5 py-2.5"
       : "bg-overlay px-4 py-3",
-    open
-      ? "border-primary opacity-0 pointer-events-none"
-      : "border-border hover:border-subtle/50",
+    disabled
+      ? "cursor-not-allowed border-border opacity-60"
+      : open
+        ? "border-primary opacity-0 pointer-events-none"
+        : "border-border hover:border-subtle/50",
   ].join(" ");
 
   return (
@@ -202,6 +208,8 @@ export function Select({
         role="combobox"
         aria-label={label}
         aria-required={required}
+        aria-disabled={disabled}
+        disabled={disabled}
         aria-expanded={open}
         aria-controls={listId}
         aria-haspopup="listbox"
@@ -210,6 +218,8 @@ export function Select({
         }
         className={buttonClasses}
         onClick={() => {
+          if (disabled) return;
+
           if (open) {
             setOpen(false);
           } else {

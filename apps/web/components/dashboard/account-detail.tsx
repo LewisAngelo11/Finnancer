@@ -3,6 +3,7 @@
 import {
   ArrowDownRight,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Banknote,
   CircleDollarSign,
@@ -10,6 +11,7 @@ import {
   Pencil,
 } from "lucide-react";
 
+import { BalanceEvolutionChart } from "@/components/dashboard/balance-evolution-chart";
 import type { AccountType, FinancialAccount } from "@/lib/services/accounts";
 
 const accountTypeLabels: Record<AccountType, string> = {
@@ -151,7 +153,7 @@ export function AccountDetail({
         </button>
       </div>
 
-      <section className="mt-8 grid gap-4 sm:grid-cols-3">
+      <section className="mt-5 grid gap-4 sm:grid-cols-3">
         {monthStats.map((stat) => (
           <div key={stat.label} className="rounded-2xl border border-border bg-overlay-soft p-5 sm:p-6">
             <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -164,19 +166,44 @@ export function AccountDetail({
         ))}
       </section>
 
-      <section className="mt-8 max-w-xl rounded-2xl border border-border bg-surface">
+      <section className="mt-5 rounded-2xl border border-border bg-surface">
+        <div className="border-b border-border px-5 py-4">
+          <h2 className="font-display text-lg font-semibold">Movimientos recientes</h2>
+          <p className="mt-0.5 text-sm text-subtle">
+            Consulta los últimos movimientos de esta cuenta.
+          </p>
+        </div>
+        <div className="px-6 py-12 text-center">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+            <ArrowLeftRight className="h-5 w-5" />
+          </span>
+          <p className="mt-4 font-display text-base font-semibold">
+            Esta cuenta aún no tiene movimientos
+          </p>
+          <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-subtle">
+            Los ingresos y gastos de esta cuenta aparecerán aquí.
+          </p>
+        </div>
+      </section>
+
+      <div className="mt-5 grid items-stretch gap-4 lg:grid-cols-5">
+        <div className="h-full lg:col-span-3">
+          <BalanceEvolutionChart />
+        </div>
+        <section className="h-full rounded-2xl border border-border bg-surface lg:col-span-2">
         <div className="border-b border-border px-5 py-4">
           <h2 className="font-display text-lg font-semibold">Información de la cuenta</h2>
         </div>
-        <dl className="divide-y divide-border">
+        <dl>
           {details.map((detail) => (
-            <div key={detail.label} className="flex items-start justify-between gap-6 px-5 py-3.5">
+            <div key={detail.label} className="flex items-start justify-between gap-6 px-5 py-3">
               <dt className="text-sm text-subtle">{detail.label}</dt>
               <dd className="text-right text-sm font-medium text-foreground">{detail.value}</dd>
             </div>
           ))}
         </dl>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

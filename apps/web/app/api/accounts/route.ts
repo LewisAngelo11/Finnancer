@@ -123,17 +123,24 @@ export async function GET() {
         return Response.json({ error: accountsError.message ?? "No se pudo obtener tus cuentas." }, { status: 500 });
     }
 
-    // Mock data
-    const incomes = 0;
-    const expenses = 0;
+    // Sin movimientos ligados a la cuenta, el mes queda en cero.
+    const monthIncome = 0;
+    const monthIncomeCount = 0;
+    const monthExpense = 0;
+    const monthExpenseCount = 0;
 
     const accountsCurrentBalance = accounts?.map(a => {
         const openingBalance = Number(a.opening_balance);
+        const safeOpeningBalance = Number.isFinite(openingBalance) ? openingBalance : 0;
 
         return {
             ...a,
-            opening_balance: openingBalance,
-            current_balance: openingBalance + incomes - expenses,
+            opening_balance: safeOpeningBalance,
+            current_balance: safeOpeningBalance + monthIncome - monthExpense,
+            month_income: monthIncome,
+            month_income_count: monthIncomeCount,
+            month_expense: monthExpense,
+            month_expense_count: monthExpenseCount,
         };
     })
 

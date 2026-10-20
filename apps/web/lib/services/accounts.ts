@@ -13,6 +13,10 @@ export type FinancialAccount = {
   opening_balance_date: string;
   current_balance: number;
   created_at: string;
+  month_income: number;
+  month_income_count: number;
+  month_expense: number;
+  month_expense_count: number;
 };
 
 export type CreateFinancialAccountInput = {
@@ -25,6 +29,36 @@ export type CreateFinancialAccountInput = {
   opening_balance_date: FormDataEntryValue | null;
 };
 
+function finiteAmount(value: unknown) {
+  const amount = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(amount) ? amount : 0;
+}
+
+function finiteCount(value: unknown) {
+  const count = finiteAmount(value);
+  return count > 0 ? Math.trunc(count) : 0;
+}
+
+function normalizeFinancialAccount(account: FinancialAccount): FinancialAccount {
+  const openingBalance = finiteAmount(account.opening_balance);
+  const monthIncome = finiteAmount(account.month_income);
+  const monthExpense = finiteAmount(account.month_expense);
+  const reportedBalance = finiteAmount(account.current_balance);
+
+  return {
+    ...account,
+    currency: account.currency === "USD" ? "USD" : "MXN",
+    opening_balance: openingBalance,
+    current_balance: Number.isFinite(Number(account.current_balance))
+      ? reportedBalance
+      : openingBalance + monthIncome - monthExpense,
+    month_income: monthIncome,
+    month_income_count: finiteCount(account.month_income_count),
+    month_expense: monthExpense,
+    month_expense_count: finiteCount(account.month_expense_count),
+  };
+}
+
 export async function listFinancialAccounts() {
   const data = await apiRequest<{ accountsCurrentBalance: FinancialAccount[] }>(
     "/api/accounts",
@@ -32,7 +66,7 @@ export async function listFinancialAccounts() {
     "No se pudieron cargar las cuentas bancarias",
   );
 
-  return data.accountsCurrentBalance ?? [];
+  return (data.accountsCurrentBalance ?? []).map(normalizeFinancialAccount);
 }
 
 export function createFinancialAccount(input: CreateFinancialAccountInput) {

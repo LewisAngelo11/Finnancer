@@ -330,9 +330,9 @@ function AccountsTable({
               const Icon = account.type === "cash" ? Banknote : Landmark;
               const formattedBalance = new Intl.NumberFormat("es-MX", {
                 style: "currency",
-                currency: account.currency,
+                currency: account.currency === "USD" ? "USD" : "MXN",
                 minimumFractionDigits: 2,
-              }).format(account.current_balance);
+              }).format(Number.isFinite(account.current_balance) ? account.current_balance : 0);
 
               return (
                 <tr key={account.id} className="transition-colors hover:bg-overlay-soft">
@@ -831,7 +831,9 @@ export function AccountsPage() {
     getFinancialAccounts();
   },[]);
 
-  const totalBalance = accounts.reduce((total, account) => total + account.current_balance, 0);
+  const totalBalance = accounts.reduce((total, account) => {
+    return total + (Number.isFinite(account.current_balance) ? account.current_balance : 0);
+  }, 0);
   const viewingAccount = accounts.find((account) => account.id === viewingAccountId) ?? null;
 
   const openEditor = (account: FinancialAccount | null) => {

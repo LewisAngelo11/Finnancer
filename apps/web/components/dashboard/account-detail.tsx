@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowLeft, Banknote, CircleDollarSign, Landmark, Pencil } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowLeft,
+  ArrowUpRight,
+  Banknote,
+  CircleDollarSign,
+  Landmark,
+  Pencil,
+} from "lucide-react";
 
 import type { AccountType, FinancialAccount } from "@/lib/services/accounts";
 
@@ -18,14 +26,39 @@ const registrationDateFormatter = new Intl.DateTimeFormat("es-MX", {
   timeZone: "America/Mexico_City",
 });
 
-function formatMoney(amount: number, currency: FinancialAccount["currency"]) {
+function finiteAmount(value: unknown) {
+  const amount = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(amount) ? amount : 0;
+}
+
+function finiteCount(value: unknown) {
+  const count = finiteAmount(value);
+  return count > 0 ? Math.trunc(count) : 0;
+}
+
+function formatMoney(amount: unknown, currency: unknown) {
+  const safeCurrency = currency === "USD" ? "USD" : "MXN";
   const formatted = new Intl.NumberFormat("es-MX", {
     style: "currency",
-    currency,
+    currency: safeCurrency,
     minimumFractionDigits: 2,
-  }).format(amount);
+  }).format(finiteAmount(amount));
 
-  return `${formatted} ${currency}`;
+  return `${formatted} ${safeCurrency}`;
+}
+
+function movementCountLabel(count: unknown) {
+  const safeCount = finiteCount(count);
+  return `${safeCount} ${safeCount === 1 ? "movimiento" : "movimientos"}`;
+}
+
+function formatRegistrationDate(value: unknown) {
+  if (typeof value !== "string" || value.trim() === "") return "—";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+
+  return registrationDateFormatter.format(date);
 }
 
 function accountSubtitle(account: FinancialAccount) {
@@ -47,6 +80,26 @@ export function AccountDetail({
   onEdit: () => void;
 }) {
   const Icon = account.type === "cash" ? Banknote : Landmark;
+  const monthStats = [
+    {
+      label: "Saldo actual",
+      value: formatMoney(account.current_balance, account.currency),
+      note: "Saldo registrado en Finnancer",
+      icon: CircleDollarSign,
+    },
+    {
+      label: "Ingresos del mes",
+      value: formatMoney(account.month_income, account.currency),
+      note: movementCountLabel(account.month_income_count),
+      icon: ArrowUpRight,
+    },
+    {
+      label: "Gastos del mes",
+      value: formatMoney(account.month_expense, account.currency),
+      note: movementCountLabel(account.month_expense_count),
+      icon: ArrowDownRight,
+    },
+  ];
   const institution =
     account.institution ?? (account.type === "cash" ? "Fondos en efectivo" : "Sin institución");
   const details = [
@@ -57,7 +110,7 @@ export function AccountDetail({
     { label: "Saldo inicial", value: formatMoney(account.opening_balance, account.currency) },
     {
       label: "Fecha de registro",
-      value: registrationDateFormatter.format(new Date(account.created_at)),
+      value: formatRegistrationDate(account.created_at),
     },
   ];
 
@@ -99,16 +152,16 @@ export function AccountDetail({
       </div>
 
       <section className="mt-8 grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-border bg-overlay-soft p-5 sm:p-6">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CircleDollarSign className="h-4 w-4 text-primary" />
-            Saldo actual
-          </p>
-          <p className="mt-2 font-display text-2xl font-bold tracking-tight">
-            {formatMoney(account.current_balance, account.currency)}
-          </p>
-          <p className="mt-1 text-xs text-subtle">Saldo registrado en Finnancer</p>
-        </div>
+        {monthStats.map((stat) => (
+          <div key={stat.label} className="rounded-2xl border border-border bg-overlay-soft p-5 sm:p-6">
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <stat.icon className="h-4 w-4 text-primary" />
+              {stat.label}
+            </p>
+            <p className="mt-2 font-display text-2xl font-bold tracking-tight">{stat.value}</p>
+            <p className="mt-1 text-xs text-subtle">{stat.note}</p>
+          </div>
+        ))}
       </section>
 
       <section className="mt-8 max-w-xl rounded-2xl border border-border bg-surface">

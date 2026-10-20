@@ -1,0 +1,129 @@
+"use client";
+
+import { ArrowLeft, Banknote, CircleDollarSign, Landmark, Pencil } from "lucide-react";
+
+import type { AccountType, FinancialAccount } from "@/lib/services/accounts";
+
+const accountTypeLabels: Record<AccountType, string> = {
+  bank: "Cuenta bancaria",
+  cash: "Efectivo / Caja",
+  savings: "Cuenta de ahorro",
+  other: "Otra",
+};
+
+const registrationDateFormatter = new Intl.DateTimeFormat("es-MX", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "America/Mexico_City",
+});
+
+function formatMoney(amount: number, currency: FinancialAccount["currency"]) {
+  const formatted = new Intl.NumberFormat("es-MX", {
+    style: "currency",
+    currency,
+    minimumFractionDigits: 2,
+  }).format(amount);
+
+  return `${formatted} ${currency}`;
+}
+
+function accountSubtitle(account: FinancialAccount) {
+  const institution =
+    account.institution ?? (account.type === "cash" ? "Fondos en efectivo" : null);
+
+  return [institution, accountTypeLabels[account.type], account.currency]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+export function AccountDetail({
+  account,
+  onBack,
+  onEdit,
+}: {
+  account: FinancialAccount;
+  onBack: () => void;
+  onEdit: () => void;
+}) {
+  const Icon = account.type === "cash" ? Banknote : Landmark;
+  const institution =
+    account.institution ?? (account.type === "cash" ? "Fondos en efectivo" : "Sin institución");
+  const details = [
+    { label: "Nombre de la cuenta", value: account.name },
+    { label: "Institución", value: institution },
+    { label: "Tipo de cuenta", value: accountTypeLabels[account.type] },
+    { label: "Moneda", value: account.currency },
+    { label: "Saldo inicial", value: formatMoney(account.opening_balance, account.currency) },
+    {
+      label: "Fecha de registro",
+      value: registrationDateFormatter.format(new Date(account.created_at)),
+    },
+  ];
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onBack}
+        className="inline-flex items-center gap-2 text-sm font-medium text-subtle transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Volver a mis cuentas
+      </button>
+
+      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-4">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-primary/30 bg-primary/10 text-primary">
+            <Icon className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-2xl font-bold tracking-tight sm:text-3xl">
+              {account.name}
+            </h1>
+            <p className="mt-1 text-sm text-subtle">{accountSubtitle(account)}</p>
+            <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-primary">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+              Activa
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onEdit}
+          className="inline-flex items-center justify-center gap-2 self-start rounded-full border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground sm:self-auto"
+        >
+          <Pencil className="h-4 w-4" />
+          Editar cuenta
+        </button>
+      </div>
+
+      <section className="mt-8 grid gap-4 sm:grid-cols-3">
+        <div className="rounded-2xl border border-border bg-overlay-soft p-5 sm:p-6">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <CircleDollarSign className="h-4 w-4 text-primary" />
+            Saldo actual
+          </p>
+          <p className="mt-2 font-display text-2xl font-bold tracking-tight">
+            {formatMoney(account.current_balance, account.currency)}
+          </p>
+          <p className="mt-1 text-xs text-subtle">Saldo registrado en Finnancer</p>
+        </div>
+      </section>
+
+      <section className="mt-8 max-w-xl rounded-2xl border border-border bg-surface">
+        <div className="border-b border-border px-5 py-4">
+          <h2 className="font-display text-lg font-semibold">Información de la cuenta</h2>
+        </div>
+        <dl className="divide-y divide-border">
+          {details.map((detail) => (
+            <div key={detail.label} className="flex items-start justify-between gap-6 px-5 py-3.5">
+              <dt className="text-sm text-subtle">{detail.label}</dt>
+              <dd className="text-right text-sm font-medium text-foreground">{detail.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </div>
+  );
+}

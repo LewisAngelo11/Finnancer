@@ -12,6 +12,7 @@ export type FinancialAccount = {
   opening_balance: number;
   opening_balance_date: string;
   current_balance: number;
+  created_at: string;
 };
 
 export type CreateFinancialAccountInput = {

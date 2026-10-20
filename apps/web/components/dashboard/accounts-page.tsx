@@ -25,6 +25,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createPortal } from "react-dom";
+import { AccountDetail } from "@/components/dashboard/account-detail";
 import {
   createFinancialAccount,
   listFinancialAccounts,
@@ -130,12 +131,14 @@ function AccountMenu({
   opensUp = false,
   open,
   onOpenChange,
+  onView,
   onEdit,
 }: {
   accountName: string;
   opensUp?: boolean;
   open?: boolean;
   onOpenChange: (open: boolean) => void;
+  onView: () => void;
   onEdit: () => void;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -208,7 +211,7 @@ function AccountMenu({
   }, [open, opensUp]);
 
   const actions = [
-    { label: "Ver cuenta", icon: Wallet },
+    { label: "Ver cuenta", icon: Wallet, onSelect: onView },
     { label: "Editar", icon: Pencil, onSelect: onEdit },
     { label: "Conciliar", icon: Scale },
     { label: "Archivar", icon: Archive, danger: true },
@@ -297,9 +300,11 @@ function AccountMenu({
 
 function AccountsTable({
   accounts: accountRows,
+  onView,
   onEdit,
 }: {
   accounts: FinancialAccount[];
+  onView: (account: FinancialAccount) => void;
   onEdit: (account: FinancialAccount) => void;
 }) {
   const [openDropDownId, setOpenDropDownId] = useState<string | null>(null);
@@ -374,6 +379,7 @@ function AccountsTable({
                       onOpenChange={(isOpen) => {
                         setOpenDropDownId(isOpen ? account.id : null);
                       }}
+                      onView={() => onView(account)}
                       onEdit={() => onEdit(account)}
                     />
                   </td>
@@ -805,6 +811,7 @@ function AddAccountDialog({
 export function AccountsPage() {
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [editingAccount, setEditingAccount] = useState<FinancialAccount | null>(null);
+  const [viewingAccountId, setViewingAccountId] = useState<string | null>(null);
   const [formSession, setFormSession] = useState(0);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [loadingAccounts, setLoadingAccounts] = useState(true);
@@ -825,155 +832,185 @@ export function AccountsPage() {
   },[]);
 
   const totalBalance = accounts.reduce((total, account) => total + account.current_balance, 0);
+  const viewingAccount = accounts.find((account) => account.id === viewingAccountId) ?? null;
+
+  const openEditor = (account: FinancialAccount | null) => {
+    setShowAddAccount(account === null);
+    setEditingAccount(account);
+    setFormSession((session) => session + 1);
+  };
 
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-wider text-subtle">Cuentas</p>
-          <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">Mis cuentas</h1>
-          <p className="mt-1 max-w-2xl text-sm text-subtle">
-            Administra tus cuentas bancarias, efectivo y otros fondos desde un solo lugar.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            setEditingAccount(null);
-            setFormSession((session) => session + 1);
-            setShowAddAccount(true);
-          }}
-          className="btn-glow inline-flex items-center justify-center gap-2 self-start rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Agregar cuenta
-        </button>
-      </div>
-
-      <section className="mt-8 grid overflow-hidden rounded-2xl border border-border bg-overlay-soft sm:grid-cols-3">
-        <div className="p-5 sm:p-6">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CircleDollarSign className="h-4 w-4 text-primary" />
-            Saldo total
-          </p>
-          <AnimatePresence mode="wait" initial={false}>
-            {loadingAccounts ? (
-              <motion.div
-                key="balance-loading"
-                role="status"
-                aria-label="Cargando saldo total"
-                className="mt-2 space-y-2"
-                exit={{ opacity: 0, y: -2 }}
-                transition={{ duration: 0.15, ease: "easeOut" }}
-              >
-                <Skeleton width={148} height={32} radius={8} />
-                <Skeleton width={168} height={12} radius={6} />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="balance-loaded"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-              >
-                <p className="mt-2 font-display text-2xl font-bold tracking-tight">
-                  {currencyFormatter.format(totalBalance)}
+      <AnimatePresence mode="wait" initial={false}>
+        {viewingAccount ? (
+          <motion.div
+            key="detalle"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+          >
+            <AccountDetail
+              account={viewingAccount}
+              onBack={() => setViewingAccountId(null)}
+              onEdit={() => openEditor(viewingAccount)}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="lista"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+          >
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-sm font-medium uppercase tracking-wider text-subtle">Cuentas</p>
+                <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">Mis cuentas</h1>
+                <p className="mt-1 max-w-2xl text-sm text-subtle">
+                  Administra tus cuentas bancarias, efectivo y otros fondos desde un solo lugar.
                 </p>
-                <p className="mt-1 text-xs text-subtle">MXN entre todas tus cuentas</p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-        <div className="border-t border-border p-5 sm:border-l sm:border-t-0 sm:p-6">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Building2 className="h-4 w-4 text-primary" />
-            Cuentas activas
-          </p>
-          <AnimatePresence mode="wait" initial={false}>
-            {loadingAccounts ? (
-              <motion.div
-                key="active-accounts-loading"
-                role="status"
-                aria-label="Cargando cuentas activas"
-                className="mt-2 space-y-2"
-                exit={{ opacity: 0, y: -2 }}
-                transition={{ duration: 0.15, ease: "easeOut" }}
-              >
-                <Skeleton width={48} height={32} radius={8} />
-                <Skeleton width={132} height={12} radius={6} />
-              </motion.div>
-            ) : (
-              <motion.div
-                key="active-accounts-loaded"
-                initial={{ opacity: 0, y: 4 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: "easeOut" }}
-              >
-                <p className="mt-2 font-display text-2xl font-bold tracking-tight">{accounts.length}</p>
-                <p className="mt-1 text-xs text-subtle">0 bancarias · 0 efectivo</p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-        <div className="border-t border-border p-5 sm:border-l sm:border-t-0 sm:p-6">
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CalendarCheck2 className="h-4 w-4 text-primary" />
-            Última conciliación
-          </p>
-          <p className="mt-2 font-display text-2xl font-bold tracking-tight">Sin conciliaciones</p>
-          <p className="mt-1 text-xs text-subtle">Sin institución</p>
-        </div>
-      </section>
-
-      <section className="mt-8">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="font-display text-lg font-semibold">Tus cuentas</h2>
-            <p className="mt-0.5 text-sm text-subtle">Consulta saldos y el estado de cada cuenta.</p>
-          </div>
-        </div>
-
-        <AnimatePresence mode="wait" initial={false}>
-          {loadingAccounts ? (
-            <motion.div
-              key="accounts-table-loading"
-              exit={{ opacity: 0, y: -2 }}
-              transition={{ duration: 0.15, ease: "easeOut" }}
-            >
-              <AccountsTableSkeleton />
-            </motion.div>
-          ) : accounts.length > 0 ? (
-            <motion.div
-              key="accounts-table-loaded"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-            >
-              <AccountsTable
-                accounts={accounts}
-                onEdit={(account) => {
-                  setShowAddAccount(false);
-                  setEditingAccount(account);
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingAccount(null);
                   setFormSession((session) => session + 1);
+                  setShowAddAccount(true);
                 }}
-              />
-            </motion.div>
-          ) : (
-            <motion.div
-              key="accounts-table-empty"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-            >
-              <EmptyAccounts onAdd={() => {
-                setEditingAccount(null);
-                setFormSession((session) => session + 1);
-                setShowAddAccount(true);
-              }} />
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </section>
+                className="btn-glow inline-flex items-center justify-center gap-2 self-start rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover sm:self-auto"
+              >
+                <Plus className="h-4 w-4" />
+                Agregar cuenta
+              </button>
+            </div>
+
+            <section className="mt-8 grid overflow-hidden rounded-2xl border border-border bg-overlay-soft sm:grid-cols-3">
+              <div className="p-5 sm:p-6">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CircleDollarSign className="h-4 w-4 text-primary" />
+                  Saldo total
+                </p>
+                <AnimatePresence mode="wait" initial={false}>
+                  {loadingAccounts ? (
+                    <motion.div
+                      key="balance-loading"
+                      role="status"
+                      aria-label="Cargando saldo total"
+                      className="mt-2 space-y-2"
+                      exit={{ opacity: 0, y: -2 }}
+                      transition={{ duration: 0.15, ease: "easeOut" }}
+                    >
+                      <Skeleton width={148} height={32} radius={8} />
+                      <Skeleton width={168} height={12} radius={6} />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="balance-loaded"
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                    >
+                      <p className="mt-2 font-display text-2xl font-bold tracking-tight">
+                        {currencyFormatter.format(totalBalance)}
+                      </p>
+                      <p className="mt-1 text-xs text-subtle">MXN entre todas tus cuentas</p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+              <div className="border-t border-border p-5 sm:border-l sm:border-t-0 sm:p-6">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Building2 className="h-4 w-4 text-primary" />
+                  Cuentas activas
+                </p>
+                <AnimatePresence mode="wait" initial={false}>
+                  {loadingAccounts ? (
+                    <motion.div
+                      key="active-accounts-loading"
+                      role="status"
+                      aria-label="Cargando cuentas activas"
+                      className="mt-2 space-y-2"
+                      exit={{ opacity: 0, y: -2 }}
+                      transition={{ duration: 0.15, ease: "easeOut" }}
+                    >
+                      <Skeleton width={48} height={32} radius={8} />
+                      <Skeleton width={132} height={12} radius={6} />
+                    </motion.div>
+                  ) : (
+                    <motion.div
+                      key="active-accounts-loaded"
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                    >
+                      <p className="mt-2 font-display text-2xl font-bold tracking-tight">{accounts.length}</p>
+                      <p className="mt-1 text-xs text-subtle">0 bancarias · 0 efectivo</p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+              <div className="border-t border-border p-5 sm:border-l sm:border-t-0 sm:p-6">
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <CalendarCheck2 className="h-4 w-4 text-primary" />
+                  Última conciliación
+                </p>
+                <p className="mt-2 font-display text-2xl font-bold tracking-tight">Sin conciliaciones</p>
+                <p className="mt-1 text-xs text-subtle">Sin institución</p>
+              </div>
+            </section>
+
+            <section className="mt-8">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2 className="font-display text-lg font-semibold">Tus cuentas</h2>
+                  <p className="mt-0.5 text-sm text-subtle">Consulta saldos y el estado de cada cuenta.</p>
+                </div>
+              </div>
+
+              <AnimatePresence mode="wait" initial={false}>
+                {loadingAccounts ? (
+                  <motion.div
+                    key="accounts-table-loading"
+                    exit={{ opacity: 0, y: -2 }}
+                    transition={{ duration: 0.15, ease: "easeOut" }}
+                  >
+                    <AccountsTableSkeleton />
+                  </motion.div>
+                ) : accounts.length > 0 ? (
+                  <motion.div
+                    key="accounts-table-loaded"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                  >
+                    <AccountsTable
+                      accounts={accounts}
+                      onView={(account) => setViewingAccountId(account.id)}
+                      onEdit={(account) => openEditor(account)}
+                    />
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="accounts-table-empty"
+                    initial={{ opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, ease: "easeOut" }}
+                  >
+                    <EmptyAccounts onAdd={() => {
+                      setEditingAccount(null);
+                      setFormSession((session) => session + 1);
+                      setShowAddAccount(true);
+                    }} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </section>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AddAccountDialog
         key={formSession}

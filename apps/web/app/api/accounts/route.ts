@@ -39,7 +39,7 @@ async function getAllActiveFinancialAccounts(
 ) {
     const { data, error } = await supabase
         .from("financial_accounts")
-        .select("id, name, opening_balance, opening_balance_date, type, institution, last_four, currency")
+        .select("id, name, opening_balance, opening_balance_date, type, institution, last_four, currency, created_at")
         .eq("financial_space_id", financial_space_id)
         .is("archived_at", null)
         .order("created_at", { ascending: true })
@@ -331,7 +331,7 @@ export async function PATCH(request: NextRequest) {
             opening_balance_date: body.opening_balance_date,
         })
         .eq("id", existing.id)
-        .select("id, name, opening_balance, opening_balance_date, type, institution, last_four, currency")
+        .select("id, name, opening_balance, opening_balance_date, type, institution, last_four, currency, created_at")
         .single();
 
     if (accountError) {

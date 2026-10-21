@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   Building2,
   CheckCircle2,
@@ -14,22 +14,27 @@ import {
   Users,
 } from "lucide-react";
 
+import {
+  ContactFormDialog,
+  type ContactDraft,
+} from "@/components/dashboard/contact-form-dialog";
 import { Select } from "@/components/ui/select";
 
-type ContactKind = "Cliente" | "Proveedor";
 type ContactStatus = "Activo" | "Inactivo";
 
-type Contact = {
+type Contact = ContactDraft & {
   id: string;
-  name: string;
-  kind: ContactKind;
-  email: string;
-  phone: string;
-  rfc: string;
   status: ContactStatus;
 };
 
-const contacts: Contact[] = [];
+function blank(value: string) {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : "—";
+}
+
+function countLabel(count: number, singular: string, plural: string) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -37,7 +42,7 @@ function initials(name: string) {
   return letters.toLocaleUpperCase("es") || "—";
 }
 
-function EmptyContacts() {
+function EmptyContacts({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
       <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
@@ -49,6 +54,7 @@ function EmptyContacts() {
       </p>
       <button
         type="button"
+        onClick={onAdd}
         className="btn-glow mt-6 inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover"
       >
         <Plus className="h-4 w-4" />
@@ -77,17 +83,42 @@ function StatusBadge({ status }: { status: ContactStatus }) {
 }
 
 export function ContactsPage() {
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [formOpen, setFormOpen] = useState(false);
+  const [formSession, setFormSession] = useState(0);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
 
-  const clients = contacts.filter((contact) => contact.kind === "Cliente").length;
-  const suppliers = contacts.filter((contact) => contact.kind === "Proveedor").length;
+  const closeForm = useCallback(() => setFormOpen(false), []);
+
+  function openForm() {
+    setFormSession((session) => session + 1);
+    setFormOpen(true);
+  }
+
+  function createContact(draft: ContactDraft) {
+    setContacts((current) => [
+      ...current,
+      {
+        ...draft,
+        id: crypto.randomUUID(),
+        status: "Activo",
+      },
+    ]);
+  }
+
+  const clients = contacts.filter(
+    (contact) => contact.kind === "Cliente" || contact.kind === "Ambos",
+  ).length;
+  const suppliers = contacts.filter(
+    (contact) => contact.kind === "Proveedor" || contact.kind === "Ambos",
+  ).length;
   const stats = [
     {
       label: "Contactos",
       value: String(contacts.length),
-      note: `${clients} clientes · ${suppliers} proveedores`,
+      note: `${countLabel(clients, "cliente", "clientes")} · ${countLabel(suppliers, "proveedor", "proveedores")}`,
       icon: Users,
     },
     {
@@ -109,7 +140,10 @@ export function ContactsPage() {
     const matchesQuery =
       normalizedQuery.length === 0 ||
       contact.name.toLocaleLowerCase("es").includes(normalizedQuery);
-    const matchesKind = kind === "" || contact.kind === kind;
+    const matchesKind =
+      kind === "" ||
+      contact.kind === kind ||
+      (contact.kind === "Ambos" && (kind === "Cliente" || kind === "Proveedor"));
     const matchesStatus = status === "" || contact.status === status;
     return matchesQuery && matchesKind && matchesStatus;
   });
@@ -126,6 +160,7 @@ export function ContactsPage() {
         </div>
         <button
           type="button"
+          onClick={openForm}
           className="btn-glow inline-flex items-center justify-center gap-2 self-start rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover sm:self-auto"
         >
           <Plus className="h-4 w-4" />
@@ -155,7 +190,7 @@ export function ContactsPage() {
         </div>
 
         {contacts.length === 0 ? (
-          <EmptyContacts />
+          <EmptyContacts onAdd={openForm} />
         ) : (
         <div className="rounded-2xl border border-border bg-surface">
           <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -179,6 +214,7 @@ export function ContactsPage() {
                   { value: "", label: "Todos los tipos" },
                   { value: "Cliente", label: "Cliente" },
                   { value: "Proveedor", label: "Proveedor" },
+                  { value: "Ambos", label: "Ambos" },
                 ]}
               />
               <Select
@@ -234,13 +270,13 @@ export function ContactsPage() {
                           {contact.kind}
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                          {contact.email}
+                          {blank(contact.email)}
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                          {contact.phone}
+                          {blank(contact.phone)}
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                          {contact.rfc}
+                          {blank(contact.rfc)}
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5">
                           <StatusBadge status={contact.status} />
@@ -262,7 +298,7 @@ export function ContactsPage() {
 
               <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-muted-foreground">
-                  Mostrando 1–{visibleContacts.length} de {visibleContacts.length} contactos
+                  Mostrando {visibleContacts.length === 1 ? "1" : `1–${visibleContacts.length}`} de {visibleContacts.length} contactos
                 </p>
                 <div className="flex items-center gap-1">
                   <button
@@ -291,6 +327,13 @@ export function ContactsPage() {
         </div>
         )}
       </section>
+
+      <ContactFormDialog
+        key={formSession}
+        open={formOpen}
+        onClose={closeForm}
+        onCreate={createContact}
+      />
     </>
   );
 }

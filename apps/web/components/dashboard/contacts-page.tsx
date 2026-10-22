@@ -1,15 +1,21 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "motion/react";
 import {
   Building2,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Eye,
   MinusCircle,
   MoreHorizontal,
+  Pencil,
   Plus,
   Search,
+  UserCheck,
+  UserMinus,
   UserRound,
   Users,
 } from "lucide-react";
@@ -19,6 +25,9 @@ import {
   type ContactDraft,
 } from "@/components/dashboard/contact-form-dialog";
 import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/services/api";
+import { createContact, listContacts, type ContactRecord } from "@/lib/services/contacts";
 
 type ContactStatus = "Activo" | "Inactivo";
 
@@ -30,6 +39,25 @@ type Contact = ContactDraft & {
 function blank(value: string) {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : "—";
+}
+
+function toContact(contact: ContactRecord): Contact {
+  return {
+    id: contact.id,
+    name: contact.name.trim() || "—",
+    personType:
+      contact.person_type === "individual"
+        ? "fisica"
+        : contact.person_type === "organization"
+          ? "moral"
+          : "",
+    kind:
+      contact.kind === "client" ? "Cliente" : contact.kind === "supplier" ? "Proveedor" : "Ambos",
+    email: contact.email?.trim() ?? "",
+    phone: contact.phone?.trim() ?? "",
+    rfc: contact.rfc?.trim() ?? "",
+    status: contact.status === "inactive" ? "Inactivo" : "Activo",
+  };
 }
 
 function countLabel(count: number, singular: string, plural: string) {
@@ -64,6 +92,143 @@ function EmptyContacts({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+function ContactMenu({
+  contactName,
+  status,
+  opensUp = false,
+  open,
+  onOpenChange,
+}: {
+  contactName: string;
+  status: ContactStatus;
+  opensUp?: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
+  const [position, setPosition] = useState({ top: 0, bottom: 0, right: 0 });
+
+  const updatePosition = () => {
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    setPosition({
+      top: rect.top,
+      bottom: window.innerHeight - rect.bottom,
+      right: window.innerWidth - rect.right,
+    });
+  };
+
+  useEffect(() => {
+    setPortalRoot(document.getElementById("app-portal-root"));
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+
+    updatePosition();
+
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+
+      if (!buttonRef.current?.contains(target) && !menuRef.current?.contains(target)) {
+        onOpenChange(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onOpenChange(false);
+        buttonRef.current?.focus();
+      }
+    }
+
+    function handleScroll() {
+      onOpenChange(false);
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", handleScroll, true);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", handleScroll, true);
+    };
+  }, [open, opensUp]);
+
+  const actions = [
+    { label: "Ver contacto", icon: Eye },
+    { label: "Editar", icon: Pencil },
+    status === "Activo"
+      ? { label: "Inactivar", icon: UserMinus, danger: true }
+      : { label: "Activar", icon: UserCheck, danger: false },
+  ];
+
+  return (
+    <>
+      <button
+        type="button"
+        ref={buttonRef}
+        aria-label={`Acciones de ${contactName}`}
+        aria-expanded={open}
+        onClick={() => onOpenChange(!open)}
+        className="grid h-9 w-9 place-items-center rounded-lg text-faint transition-colors hover:bg-overlay hover:text-foreground"
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </button>
+
+      {portalRoot &&
+        createPortal(
+          <div
+            ref={menuRef}
+            className="pointer-events-none fixed z-50 w-44"
+            style={{
+              top: opensUp ? undefined : position.top,
+              bottom: opensUp ? position.bottom : undefined,
+              right: position.right,
+            }}
+          >
+            <AnimatePresence>
+              {open && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.5, y: opensUp ? -8 : 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.5, y: opensUp ? -8 : 8 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                  style={{ transformOrigin: opensUp ? "bottom right" : "top right" }}
+                  className="pointer-events-auto rounded-xl border border-border bg-surface p-1.5 shadow-2xl"
+                >
+                  {actions.map((action) => (
+                    <button
+                      key={action.label}
+                      type="button"
+                      onClick={() => onOpenChange(false)}
+                      className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-overlay ${
+                        action.danger
+                          ? "text-red-400"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <action.icon className="h-4 w-4" />
+                      {action.label}
+                    </button>
+                  ))}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>,
+          portalRoot,
+        )}
+    </>
+  );
+}
+
 function StatusBadge({ status }: { status: ContactStatus }) {
   const active = status === "Activo";
   const Icon = active ? CheckCircle2 : MinusCircle;
@@ -84,28 +249,67 @@ function StatusBadge({ status }: { status: ContactStatus }) {
 
 export function ContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [loadingContacts, setLoadingContacts] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [formSession, setFormSession] = useState(0);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const closeForm = useCallback(() => setFormOpen(false), []);
+
+  useEffect(() => {
+    let active = true;
+
+    listContacts()
+      .then((records) => {
+        if (!active) return;
+        const incoming = records.map(toContact);
+        setContacts((current) => {
+          const ids = new Set(incoming.map((contact) => contact.id));
+          return [...incoming, ...current.filter((contact) => !ids.has(contact.id))];
+        });
+        setLoadError("");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(
+          error instanceof ApiError ? error.message : "No se pudieron cargar los contactos.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingContacts(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   function openForm() {
     setFormSession((session) => session + 1);
     setFormOpen(true);
   }
 
-  function createContact(draft: ContactDraft) {
-    setContacts((current) => [
-      ...current,
-      {
-        ...draft,
-        id: crypto.randomUUID(),
-        status: "Activo",
-      },
-    ]);
+  async function registerContact(draft: ContactDraft) {
+    const { contact } = await createContact({
+      name: draft.name,
+      person_type:
+        draft.personType === "fisica"
+          ? "individual"
+          : draft.personType === "moral"
+            ? "organization"
+            : null,
+      kind:
+        draft.kind === "Cliente" ? "client" : draft.kind === "Proveedor" ? "supplier" : "both",
+      email: draft.email || null,
+      phone: draft.phone || null,
+      rfc: draft.rfc || null,
+    });
+
+    setContacts((current) => [...current, toContact(contact)]);
   }
 
   const clients = contacts.filter(
@@ -114,22 +318,25 @@ export function ContactsPage() {
   const suppliers = contacts.filter(
     (contact) => contact.kind === "Proveedor" || contact.kind === "Ambos",
   ).length;
+  const countsUnavailable = loadError.length > 0 && contacts.length === 0;
   const stats = [
     {
       label: "Contactos",
-      value: String(contacts.length),
-      note: `${countLabel(clients, "cliente", "clientes")} · ${countLabel(suppliers, "proveedor", "proveedores")}`,
+      value: countsUnavailable ? "—" : String(contacts.length),
+      note: countsUnavailable
+        ? "No se pudieron cargar"
+        : `${countLabel(clients, "cliente", "clientes")} · ${countLabel(suppliers, "proveedor", "proveedores")}`,
       icon: Users,
     },
     {
       label: "Clientes",
-      value: String(clients),
+      value: countsUnavailable ? "—" : String(clients),
       note: "a quienes facturas",
       icon: UserRound,
     },
     {
       label: "Proveedores",
-      value: String(suppliers),
+      value: countsUnavailable ? "—" : String(suppliers),
       note: "a quienes pagas",
       icon: Building2,
     },
@@ -175,8 +382,31 @@ export function ContactsPage() {
               <stat.icon className="h-4 w-4 text-primary" />
               {stat.label}
             </p>
-            <p className="mt-2 font-display text-2xl font-bold tracking-tight">{stat.value}</p>
-            <p className="mt-1 text-xs text-subtle">{stat.note}</p>
+            <AnimatePresence mode="wait" initial={false}>
+              {loadingContacts ? (
+                <motion.div
+                  key={`${stat.label}-loading`}
+                  role="status"
+                  aria-label={`Cargando ${stat.label.toLocaleLowerCase("es")}`}
+                  className="mt-2 space-y-2"
+                  exit={{ opacity: 0, y: -2 }}
+                  transition={{ duration: 0.15, ease: "easeOut" }}
+                >
+                  <Skeleton width={48} height={32} radius={8} />
+                  <Skeleton width={132} height={12} radius={6} />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key={`${stat.label}-loaded`}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                >
+                  <p className="mt-2 font-display text-2xl font-bold tracking-tight">{stat.value}</p>
+                  <p className="mt-1 text-xs text-subtle">{stat.note}</p>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         ))}
       </section>
@@ -189,10 +419,47 @@ export function ContactsPage() {
           </p>
         </div>
 
-        {contacts.length === 0 ? (
-          <EmptyContacts onAdd={openForm} />
+        <AnimatePresence mode="wait" initial={false}>
+        {loadingContacts ? (
+          <motion.div
+            key="contacts-list-loading"
+            exit={{ opacity: 0, y: -2 }}
+            transition={{ duration: 0.15, ease: "easeOut" }}
+          >
+            <div className="rounded-2xl border border-border bg-surface px-6 py-14" role="status" aria-label="Cargando contactos">
+              <Skeleton width={180} height={16} radius={8} />
+              <Skeleton className="mt-3" width={280} height={12} radius={6} />
+            </div>
+          </motion.div>
+        ) : loadError && contacts.length === 0 ? (
+          <motion.div
+            key="contacts-list-error"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+          >
+            <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
+              <p className="font-display text-base font-semibold">No se pudieron cargar los contactos</p>
+              <p className="mx-auto mt-1 max-w-md text-sm text-subtle">{loadError}</p>
+            </div>
+          </motion.div>
+        ) : contacts.length === 0 ? (
+          <motion.div
+            key="contacts-list-empty"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+          >
+            <EmptyContacts onAdd={openForm} />
+          </motion.div>
         ) : (
-        <div className="rounded-2xl border border-border bg-surface">
+        <motion.div
+          key="contacts-list-loaded"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: "easeOut" }}
+        >
+        <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
           <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
               <Search className="h-4 w-4 text-faint" />
@@ -240,8 +507,8 @@ export function ContactsPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-208 text-left text-sm">
+              <div className="max-w-full overflow-x-auto">
+                <table className="w-full min-w-0 text-left text-sm">
                   <thead>
                     <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">
                       <th className="px-5 py-3 font-medium">Contacto</th>
@@ -250,20 +517,18 @@ export function ContactsPage() {
                       <th className="px-5 py-3 font-medium">Teléfono</th>
                       <th className="px-5 py-3 font-medium">RFC</th>
                       <th className="px-5 py-3 font-medium">Estado</th>
-                      <th className="px-3 py-3">
-                        <span className="sr-only">Acciones</span>
-                      </th>
+                      <th className="px-3 py-3 sticky">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {visibleContacts.map((contact) => (
+                    {visibleContacts.map((contact, index) => (
                       <tr key={contact.id} className="transition-colors hover:bg-overlay-soft">
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
                             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-xs font-semibold text-primary">
                               {initials(contact.name)}
                             </span>
-                            <span className="font-medium text-foreground">{contact.name}</span>
+                            <span className="whitespace-nowrap font-medium text-foreground">{contact.name}</span>
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
@@ -282,13 +547,15 @@ export function ContactsPage() {
                           <StatusBadge status={contact.status} />
                         </td>
                         <td className="px-3 py-3.5">
-                          <button
-                            type="button"
-                            aria-label={`Acciones de ${contact.name}`}
-                            className="grid h-8 w-8 place-items-center rounded-lg text-faint transition-colors hover:bg-overlay hover:text-foreground"
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                          </button>
+                          <ContactMenu
+                            contactName={contact.name}
+                            status={contact.status}
+                            opensUp={index > 0 || visibleContacts.length - 1 === index}
+                            open={openMenuId === contact.id}
+                            onOpenChange={(isOpen) => {
+                              setOpenMenuId(isOpen ? contact.id : null);
+                            }}
+                          />
                         </td>
                       </tr>
                     ))}
@@ -325,14 +592,16 @@ export function ContactsPage() {
             </>
           )}
         </div>
+        </motion.div>
         )}
+        </AnimatePresence>
       </section>
 
       <ContactFormDialog
         key={formSession}
         open={formOpen}
         onClose={closeForm}
-        onCreate={createContact}
+        onCreate={registerContact}
       />
     </>
   );

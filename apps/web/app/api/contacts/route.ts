@@ -15,6 +15,38 @@ type ContactKind = "client" | "supplier" | "both";
 
 const contactColumns = "id, name, person_type, kind, email, phone, rfc, status, created_at";
 
+export async function GET() {
+    const supabase = await createClient();
+    const { data: authData } = await supabase.auth.getUser();
+    const user = authData.user;
+
+    if (!user) {
+        return Response.json({ error: "No has iniciado sesión." }, { status: 401 });
+    }
+
+    const { membership, error: membershipError } = await getCurrentMembership(supabase, user.id);
+
+    if (membershipError) {
+        return Response.json({ error: "No se pudieron cargar los contactos." }, { status: 500 });
+    }
+
+    if (!membership) {
+        return Response.json({ error: "No tienes una membresía activa." }, { status: 403 });
+    }
+
+    const { data: contacts, error: contactsError } = await supabase
+        .from("contacts")
+        .select(contactColumns)
+        .eq("financial_space_id", membership.financial_space_id)
+        .order("name", { ascending: true });
+
+    if (contactsError) {
+        return Response.json({ error: "No se pudieron cargar los contactos." }, { status: 500 });
+    }
+
+    return Response.json({ contacts: contacts ?? [] }, { status: 200 });
+}
+
 async function getCurrentMembership(
     supabase: Awaited<ReturnType<typeof createClient>>,
     userId: string,

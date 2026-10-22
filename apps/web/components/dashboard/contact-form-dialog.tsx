@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Plus, X } from "lucide-react";
 
 import { Select } from "@/components/ui/select";
+import { ApiError } from "@/lib/services/api";
 
 export type ContactKind = "Cliente" | "Proveedor" | "Ambos";
 export type PersonType = "" | "fisica" | "moral";
@@ -60,7 +61,7 @@ export function ContactFormDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  onCreate: (contact: ContactDraft) => void;
+  onCreate: (contact: ContactDraft) => Promise<void>;
 }) {
   const titleId = useId();
   const [name, setName] = useState("");
@@ -72,12 +73,14 @@ export function ContactFormDialog({
   const [nameError, setNameError] = useState("");
   const [kindError, setKindError] = useState("");
   const [emailError, setEmailError] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !saving) onClose();
     }
 
     const previousOverflow = document.body.style.overflow;
@@ -88,10 +91,11 @@ export function ContactFormDialog({
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose, open]);
+  }, [onClose, open, saving]);
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
 
     const nextName = name.trim();
     const nextEmail = email.trim();
@@ -120,15 +124,26 @@ export function ContactFormDialog({
 
     if (!valid || !kind) return;
 
-    onCreate({
-      name: nextName,
-      personType,
-      kind,
-      email: nextEmail,
-      phone: phone.trim(),
-      rfc: rfc.trim().toLocaleUpperCase("es"),
-    });
-    onClose();
+    setSaving(true);
+    setSubmitError("");
+
+    try {
+      await onCreate({
+        name: nextName,
+        personType,
+        kind,
+        email: nextEmail,
+        phone: phone.trim(),
+        rfc: rfc.trim().toLocaleUpperCase("es"),
+      });
+      onClose();
+    } catch (error) {
+      setSubmitError(
+        error instanceof ApiError ? error.message : "No se pudo registrar el contacto.",
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -143,7 +158,7 @@ export function ContactFormDialog({
           <button
             type="button"
             aria-label="Cerrar formulario"
-            onClick={onClose}
+            onClick={saving ? undefined : onClose}
             className="absolute inset-0 bg-background/75 backdrop-blur-sm"
           />
           <motion.div
@@ -168,8 +183,9 @@ export function ContactFormDialog({
               <button
                 type="button"
                 onClick={onClose}
+                disabled={saving}
                 aria-label="Cerrar"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-subtle transition-colors hover:bg-overlay hover:text-foreground"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-subtle transition-colors hover:bg-overlay hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -328,20 +344,28 @@ export function ContactFormDialog({
                 </section>
               </div>
 
+              {submitError ? (
+                <p role="alert" className="mt-5 text-sm text-red-400">
+                  {submitError}
+                </p>
+              ) : null}
+
               <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={onClose}
-                  className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground"
+                  disabled={saving}
+                  className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover"
+                  disabled={saving}
+                  className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Plus className="h-4 w-4" />
-                  Agregar contacto
+                  {saving ? "Guardando..." : "Agregar contacto"}
                 </button>
               </div>
             </form>

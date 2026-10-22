@@ -320,9 +320,7 @@ function AccountsTable({
               <th className="px-5 py-3.5 text-right font-medium">Saldo actual</th>
               <th className="px-5 py-3.5 font-medium">Conexión</th>
               <th className="px-5 py-3.5 font-medium">Conciliación</th>
-              <th className="sticky right-0">
-                <span className="sr-only">Acciones</span>
-              </th>
+              <th className="px-5 py-3.5">Acciones</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">

@@ -27,7 +27,13 @@ import {
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/services/api";
-import { createContact, listContacts, type ContactRecord } from "@/lib/services/contacts";
+import {
+  createContact,
+  listContacts,
+  updateContact,
+  type ContactRecord,
+  type CreateContactInput,
+} from "@/lib/services/contacts";
 
 type ContactStatus = "Activo" | "Inactivo";
 
@@ -98,12 +104,14 @@ function ContactMenu({
   opensUp = false,
   open,
   onOpenChange,
+  onEdit,
 }: {
   contactName: string;
   status: ContactStatus;
   opensUp?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onEdit: () => void;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -164,7 +172,7 @@ function ContactMenu({
 
   const actions = [
     { label: "Ver contacto", icon: Eye },
-    { label: "Editar", icon: Pencil },
+    { label: "Editar", icon: Pencil, onSelect: onEdit },
     status === "Activo"
       ? { label: "Inactivar", icon: UserMinus, danger: true }
       : { label: "Activar", icon: UserCheck, danger: false },
@@ -208,7 +216,10 @@ function ContactMenu({
                     <button
                       key={action.label}
                       type="button"
-                      onClick={() => onOpenChange(false)}
+                      onClick={() => {
+                        onOpenChange(false);
+                        action.onSelect?.();
+                      }}
                       className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-overlay ${
                         action.danger
                           ? "text-red-400"
@@ -253,6 +264,7 @@ export function ContactsPage() {
   const [loadError, setLoadError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [formSession, setFormSession] = useState(0);
+  const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
@@ -289,12 +301,19 @@ export function ContactsPage() {
   }, []);
 
   function openForm() {
+    setEditingContact(null);
     setFormSession((session) => session + 1);
     setFormOpen(true);
   }
 
-  async function registerContact(draft: ContactDraft) {
-    const { contact } = await createContact({
+  function openEditor(contact: Contact) {
+    setEditingContact(contact);
+    setFormSession((session) => session + 1);
+    setFormOpen(true);
+  }
+
+  function toContactInput(draft: ContactDraft): CreateContactInput {
+    return {
       name: draft.name,
       person_type:
         draft.personType === "fisica"
@@ -307,7 +326,23 @@ export function ContactsPage() {
       email: draft.email || null,
       phone: draft.phone || null,
       rfc: draft.rfc || null,
+    };
+  }
+
+  async function updateContactDraft(draft: ContactDraft) {
+    if (!editingContact) return;
+
+    const { contact } = await updateContact({
+      id: editingContact.id,
+      ...toContactInput(draft),
     });
+    const saved = toContact(contact);
+
+    setContacts((current) => current.map((item) => (item.id === saved.id ? saved : item)));
+  }
+
+  async function registerContact(draft: ContactDraft) {
+    const { contact } = await createContact(toContactInput(draft));
 
     setContacts((current) => [...current, toContact(contact)]);
   }
@@ -555,6 +590,7 @@ export function ContactsPage() {
                             onOpenChange={(isOpen) => {
                               setOpenMenuId(isOpen ? contact.id : null);
                             }}
+                            onEdit={() => openEditor(contact)}
                           />
                         </td>
                       </tr>
@@ -600,8 +636,10 @@ export function ContactsPage() {
       <ContactFormDialog
         key={formSession}
         open={formOpen}
+        contact={editingContact}
         onClose={closeForm}
         onCreate={registerContact}
+        onUpdate={updateContactDraft}
       />
     </>
   );

@@ -33,6 +33,14 @@ export function createContact(input: CreateContactInput) {
   );
 }
 
+export function updateContact(input: CreateContactInput & { id: string }) {
+  return apiRequest<{ contact: ContactRecord }>(
+    "/api/contacts",
+    { method: "PATCH", body: input },
+    "No se pudo editar el contacto.",
+  );
+}
+
 function isPersonType(value: unknown): value is ContactPersonType | null {
   return value === null || value === "individual" || value === "organization";
 }

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type SubmitEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Plus, X } from "lucide-react";
+import { Pencil, Plus, X } from "lucide-react";
 
 import { Select } from "@/components/ui/select";
 import { ApiError } from "@/lib/services/api";
@@ -56,20 +56,25 @@ function FieldLabel({
 
 export function ContactFormDialog({
   open,
+  contact = null,
   onClose,
   onCreate,
+  onUpdate,
 }: {
   open: boolean;
+  contact?: ContactDraft | null;
   onClose: () => void;
   onCreate: (contact: ContactDraft) => Promise<void>;
+  onUpdate?: (contact: ContactDraft) => Promise<void>;
 }) {
+  const editing = contact !== null;
   const titleId = useId();
-  const [name, setName] = useState("");
-  const [personType, setPersonType] = useState<PersonType>("");
-  const [kind, setKind] = useState<ContactKind | "">("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [rfc, setRfc] = useState("");
+  const [name, setName] = useState(contact?.name ?? "");
+  const [personType, setPersonType] = useState<PersonType>(contact?.personType ?? "");
+  const [kind, setKind] = useState<ContactKind | "">(contact?.kind ?? "");
+  const [email, setEmail] = useState(contact?.email ?? "");
+  const [phone, setPhone] = useState(contact?.phone ?? "");
+  const [rfc, setRfc] = useState(contact?.rfc ?? "");
   const [nameError, setNameError] = useState("");
   const [kindError, setKindError] = useState("");
   const [emailError, setEmailError] = useState("");
@@ -127,19 +132,29 @@ export function ContactFormDialog({
     setSaving(true);
     setSubmitError("");
 
+    const draft: ContactDraft = {
+      name: nextName,
+      personType,
+      kind,
+      email: nextEmail,
+      phone: phone.trim(),
+      rfc: rfc.trim().toLocaleUpperCase("es"),
+    };
+
     try {
-      await onCreate({
-        name: nextName,
-        personType,
-        kind,
-        email: nextEmail,
-        phone: phone.trim(),
-        rfc: rfc.trim().toLocaleUpperCase("es"),
-      });
+      if (editing) {
+        await onUpdate?.(draft);
+      } else {
+        await onCreate(draft);
+      }
       onClose();
     } catch (error) {
       setSubmitError(
-        error instanceof ApiError ? error.message : "No se pudo registrar el contacto.",
+        error instanceof ApiError
+          ? error.message
+          : editing
+            ? "No se pudo editar el contacto."
+            : "No se pudo registrar el contacto.",
       );
     } finally {
       setSaving(false);
@@ -174,10 +189,12 @@ export function ContactFormDialog({
             <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-5 sm:px-7">
               <div>
                 <h2 id={titleId} className="font-display text-xl font-bold">
-                  Agregar contacto
+                  {editing ? "Editar contacto" : "Agregar contacto"}
                 </h2>
                 <p className="mt-1 text-sm text-subtle">
-                  Registra un cliente, un proveedor o ambos.
+                  {editing
+                    ? "Actualiza los datos de este contacto."
+                    : "Registra un cliente, un proveedor o ambos."}
                 </p>
               </div>
               <button
@@ -230,7 +247,7 @@ export function ContactFormDialog({
                         <Select
                           id="contact-person-type"
                           label="Tipo de persona"
-                          defaultValue=""
+                          defaultValue={personType}
                           onValueChange={(value) => setPersonType(value as PersonType)}
                           options={personTypeOptions}
                         />
@@ -243,7 +260,7 @@ export function ContactFormDialog({
                         <Select
                           id="contact-kind"
                           label="Elige un tipo"
-                          defaultValue=""
+                          defaultValue={kind}
                           required
                           onValueChange={(value) => {
                             setKind(value as ContactKind);
@@ -364,8 +381,8 @@ export function ContactFormDialog({
                   disabled={saving}
                   className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  <Plus className="h-4 w-4" />
-                  {saving ? "Guardando..." : "Agregar contacto"}
+                  {editing ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                  {saving ? "Guardando..." : editing ? "Editar contacto" : "Agregar contacto"}
                 </button>
               </div>
             </form>

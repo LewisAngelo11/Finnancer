@@ -20,6 +20,7 @@ import {
   Users,
 } from "lucide-react";
 
+import { ContactDetail } from "@/components/dashboard/contact-detail";
 import {
   ContactFormDialog,
   type ContactDraft,
@@ -40,6 +41,7 @@ type ContactStatus = "Activo" | "Inactivo";
 type Contact = ContactDraft & {
   id: string;
   status: ContactStatus;
+  createdAt: string;
 };
 
 function blank(value: string) {
@@ -63,6 +65,7 @@ function toContact(contact: ContactRecord): Contact {
     phone: contact.phone?.trim() ?? "",
     rfc: contact.rfc?.trim() ?? "",
     status: contact.status === "inactive" ? "Inactivo" : "Activo",
+    createdAt: typeof contact.created_at === "string" ? contact.created_at : "",
   };
 }
 
@@ -105,6 +108,7 @@ function ContactMenu({
   open,
   onOpenChange,
   onEdit,
+  onView,
 }: {
   contactName: string;
   status: ContactStatus;
@@ -112,6 +116,7 @@ function ContactMenu({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onEdit: () => void;
+  onView: () => void;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -171,7 +176,7 @@ function ContactMenu({
   }, [open, opensUp]);
 
   const actions = [
-    { label: "Ver contacto", icon: Eye },
+    { label: "Ver contacto", icon: Eye, onSelect: onView },
     { label: "Editar", icon: Pencil, onSelect: onEdit },
     status === "Activo"
       ? { label: "Inactivar", icon: UserMinus, danger: true }
@@ -269,6 +274,7 @@ export function ContactsPage() {
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [viewingContactId, setViewingContactId] = useState<string | null>(null);
 
   const closeForm = useCallback(() => setFormOpen(false), []);
 
@@ -390,8 +396,33 @@ export function ContactsPage() {
     return matchesQuery && matchesKind && matchesStatus;
   });
 
+  const viewingContact = contacts.find((contact) => contact.id === viewingContactId) ?? null;
+
   return (
     <>
+      <AnimatePresence mode="wait" initial={false}>
+        {viewingContact ? (
+          <motion.div
+            key="contact-detail"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+          >
+            <ContactDetail
+              contact={viewingContact}
+              onBack={() => setViewingContactId(null)}
+              onEdit={() => openEditor(viewingContact)}
+            />
+          </motion.div>
+        ) : (
+          <motion.div
+            key="contact-list"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+          >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium uppercase tracking-wider text-subtle">Contactos</p>
@@ -552,7 +583,7 @@ export function ContactsPage() {
                       <th className="px-5 py-3 font-medium">Teléfono</th>
                       <th className="px-5 py-3 font-medium">RFC</th>
                       <th className="px-5 py-3 font-medium">Estado</th>
-                      <th className="px-3 py-3 sticky">Acciones</th>
+                      <th className="px-3 py-3 font-medium">Acciones</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -591,6 +622,10 @@ export function ContactsPage() {
                               setOpenMenuId(isOpen ? contact.id : null);
                             }}
                             onEdit={() => openEditor(contact)}
+                            onView={() => {
+                              setViewingContactId(contact.id);
+                              window.scrollTo({ top: 0, behavior: "smooth" });
+                            }}
                           />
                         </td>
                       </tr>
@@ -632,6 +667,9 @@ export function ContactsPage() {
         )}
         </AnimatePresence>
       </section>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <ContactFormDialog
         key={formSession}

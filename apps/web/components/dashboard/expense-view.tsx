@@ -15,6 +15,13 @@ import {
   Wallet,
 } from "lucide-react";
 import { Select } from "../ui/select";
+import { useState } from "react";
+import {
+  CategoryFormDialog,
+  type Categoria,
+  type CategoryDialogMode,
+} from "./category-form-dialog";
+import { CategoriesTable } from "./categories-table";
 
 const stats = [
   {
@@ -89,13 +96,30 @@ const gastos: Gasto[] = [
   },
 ];
 
-const CATEGORIAS = [
-  "Renta",
-  "Software",
-  "Marketing",
-  "Suministros",
-  "Servicios",
+const categoriasIniciales: Categoria[] = [
+  {
+    nombre: "Renta",
+    descripcion: "Arrendamiento de oficinas y locales.",
+    tipo: "Gasto",
+  },
+  {
+    nombre: "Software",
+    descripcion: "Licencias y suscripciones de herramientas digitales.",
+    tipo: "Gasto",
+  },
+  {
+    nombre: "Marketing",
+    descripcion: "Publicidad, campañas y promoción.",
+    tipo: "Gasto",
+  },
+  { nombre: "Suministros", tipo: "Gasto" },
+  {
+    nombre: "Servicios",
+    descripcion: "Internet, luz, agua y otros servicios básicos.",
+    tipo: "Gasto",
+  },
 ];
+
 const CUENTAS = ["Banco principal", "Tarjeta empresarial", "Efectivo"];
 
 function EstadoBadge({ estado }: { estado: Gasto["estado"] }) {
@@ -140,6 +164,12 @@ export function ExpenseView({
 }: {
   onNewExpense?: () => void;
 }) {
+  const [categorias, setCategorias] = useState(categoriasIniciales);
+  const [categoryDialog, setCategoryDialog] = useState<{
+    mode: CategoryDialogMode;
+    categoria?: Categoria;
+  } | null>(null);
+
   return (
     <>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -158,11 +188,11 @@ export function ExpenseView({
         <div className="flex items-center gap-3">
           <button
             type="button"
+            onClick={() => setCategoryDialog({ mode: "crear" })}
             className="flex items-center gap-2 rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium transition-colors hover:bg-overlay-strong hover:text-foreground"
           >
-            <CalendarDays className="h-4 w-4 text-subtle" />
-            Este mes
-            <ChevronDown className="h-4 w-4 text-subtle" />
+            <Plus className="h-4 w-4" />
+            Agregar categoría
           </button>
           <button
             type="button"
@@ -193,9 +223,9 @@ export function ExpenseView({
         ))}
       </div>
 
-      <div className="mt-6 rounded-2xl border border-border bg-overlay-soft">
+      <div className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm sm:max-w-xs">
+          <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
             <Search className="h-4 w-4 text-faint" />
             <input
               placeholder="Buscar por concepto…"
@@ -203,25 +233,25 @@ export function ExpenseView({
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect placeholder="Todas las categorías" options={CATEGORIAS} />
+            <FilterSelect placeholder="Todas las categorías" options={categorias.map((categoria) => categoria.nombre)} />
             <FilterSelect placeholder="Todas las cuentas" options={CUENTAS} />
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-170 text-sm">
+        <div className="max-w-full overflow-x-auto">
+          <table className="w-full min-w-0 text-left text-sm">
             <thead>
-              <tr className="border-t border-border text-left text-xs font-medium uppercase tracking-wide text-faint">
+              <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">
                 <th className="px-5 py-3 font-medium">Fecha</th>
                 <th className="px-5 py-3 font-medium">Concepto</th>
                 <th className="px-5 py-3 font-medium">Categoría</th>
                 <th className="px-5 py-3 font-medium">Cuenta</th>
                 <th className="px-5 py-3 font-medium">Estado</th>
                 <th className="px-5 py-3 text-right font-medium">Monto</th>
-                <th className="px-3 py-3" />
+                <th className="px-3 py-3 font-medium">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-overlay">
+            <tbody className="divide-y divide-border">
               {gastos.map((gasto) => (
                 <tr
                   key={gasto.concepto}
@@ -230,16 +260,23 @@ export function ExpenseView({
                   <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
                     {gasto.fecha}
                   </td>
-                  <td className="px-5 py-3.5 font-medium text-foreground">
-                    {gasto.concepto}
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                        <ArrowDownRight className="h-4 w-4" />
+                      </span>
+                      <span className="whitespace-nowrap font-medium text-foreground">
+                        {gasto.concepto}
+                      </span>
+                    </div>
                   </td>
-                  <td className="px-5 py-3.5 text-muted-foreground">
+                  <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
                     {gasto.categoria}
                   </td>
-                  <td className="px-5 py-3.5 text-muted-foreground">
+                  <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
                     {gasto.cuenta}
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="whitespace-nowrap px-5 py-3.5">
                     <EstadoBadge estado={gasto.estado} />
                   </td>
                   <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-foreground">
@@ -286,7 +323,26 @@ export function ExpenseView({
             </button>
           </div>
         </div>
+
+        <CategoryFormDialog
+          tipoCategoria="Gasto"
+          open={categoryDialog !== null}
+          onClose={() => setCategoryDialog(null)}
+          mode={categoryDialog?.mode}
+          categoria={categoryDialog?.categoria}
+        />
       </div>
+
+      <CategoriesTable
+        categorias={categorias}
+        onView={(categoria) => setCategoryDialog({ mode: "ver", categoria })}
+        onEdit={(categoria) => setCategoryDialog({ mode: "editar", categoria })}
+        onArchive={(categoria) =>
+          setCategorias((actuales) =>
+            actuales.filter((actual) => actual.nombre !== categoria.nombre)
+          )
+        }
+      />
     </>
   );
 }

@@ -19,6 +19,7 @@ import {
 
 import { Select } from "../ui/select";
 import { DateInput } from "../ui/date-input";
+import { TimeInput } from "../ui/time-input";
 
 import { listContacts, type ContactRecord } from "@/lib/services/contacts";
 import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
@@ -85,6 +86,14 @@ const campos: Record<string, Campo> = {
     label: "Fecha",
     icon: CalendarDays,
     type: "date",
+    required: true,
+    defaultOption: "",
+  },
+  hora: {
+    id: "income-time",
+    label: "Hora",
+    icon: Clock,
+    type: "time",
     required: true,
     defaultOption: "",
   },
@@ -163,6 +172,17 @@ function CampoInput({
       <div>
         <label htmlFor={campo.id} className={labelClasses}>{campo.label}</label>
         <DateInput id={campo.id} required={campo.required} />
+      </div>
+    );
+  }
+
+  if (campo.type === "time") {
+    return (
+      <div>
+        <label htmlFor={campo.id} className={labelClasses}>
+          {campo.label}
+        </label>
+        <TimeInput id={campo.id} required={campo.required} />
       </div>
     );
   }
@@ -292,8 +312,13 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
             <CampoInput campo={camposFormulario.fecha} />
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2">
-            <CampoInput campo={camposFormulario.cliente} />
+          <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
+            <div className="md:order-last">
+              <CampoInput campo={camposFormulario.hora} />
+            </div>
+            <div className="md:col-span-2">
+              <CampoInput campo={camposFormulario.cliente} />
+            </div>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">

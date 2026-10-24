@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
-  Euro,
+  DollarSign,
   MessageSquareText,
   PenLine,
   Tag,
@@ -19,22 +19,26 @@ import {
 import { DateInput } from "../ui/date-input";
 import { Select } from "../ui/select";
 
-const CATEGORIAS = [
-  "Costo de ventas",
-  "Nómina",
-  "Renta",
-  "Servicios",
-  "Marketing y publicidad",
-  "Software y suscripciones",
-  "Honorarios profesionales",
-  "Logística y transporte",
-  "Comisiones y cargos bancarios",
-  "Materiales y suministros",
-  "Otros gastos",
-];
-const CUENTAS = ["Banco principal", "Tarjeta empresarial", "Efectivo"];
-const PROVEEDORES = ["Sin proveedor", "Arrendadora Central", "Servicios Digitales MX"];
-const FORMAS_DE_PAGO = ["Efectivo", "Transferencia", "Tarjeta", "Cheque", "Otro"];
+import { listContacts, type ContactRecord } from "@/lib/services/contacts";
+import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
+
+const FORMAS_DE_PAGO = [
+  { value: "cash", label: "Efectivo" },
+  { value: "bank_transfer", label: "Transferencia bancaria" },
+  { value: "credit_card", label: "Tarjeta de crédito" },
+  { value: "debit_card", label: "Tarjeta de débito" },
+  { value: "other", label: "Otro" },
+] as const;
+
+const CUENTAS_COMPATIBLES = {
+  cash: ["cash"],
+  bank_transfer: ["bank"],
+  credit_card: ["credit_card"],
+  debit_card: ["bank", "digital_wallet"],
+  other: ["cash", "bank", "credit_card", "digital_wallet", "other"],
+} as const;
+
+type FormaPago = keyof typeof CUENTAS_COMPATIBLES;
 
 const fieldClasses =
   "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4 transition-colors focus-within:border-primary/50";
@@ -69,7 +73,7 @@ const campos: Record<string, Campo> = {
   monto: {
     id: "expense-amount",
     label: "Monto",
-    icon: Euro,
+    icon: DollarSign,
     type: "text",
     required: true,
     placeholder: "0,00",
@@ -87,19 +91,16 @@ const campos: Record<string, Campo> = {
     id: "expense-supplier",
     label: "Proveedor",
     icon: Truck,
-    options: PROVEEDORES.map((proveedor) => ({
-      value: proveedor,
-      label: proveedor,
-    })),
-    defaultOption: PROVEEDORES[0],
+    options: [],
+    defaultOption: "",
     placeholder: "Sin proveedor",
   },
   formaPago: {
     id: "expense-payment-method",
     label: "Forma de pago",
     icon: CreditCard,
-    options: FORMAS_DE_PAGO.map((forma) => ({ value: forma, label: forma })),
-    defaultOption: FORMAS_DE_PAGO[0],
+    options: [],
+    defaultOption: "",
     placeholder: "Efectivo",
   },
   categoria: {
@@ -107,11 +108,8 @@ const campos: Record<string, Campo> = {
     label: "Categoría",
     icon: Tag,
     required: true,
-    options: CATEGORIAS.map((categoria) => ({
-      value: categoria,
-      label: categoria,
-    })),
-    defaultOption: "Costo de ventas",
+    options: [],
+    defaultOption: "",
     placeholder: "Selecciona una categoría",
   },
   cuenta: {
@@ -119,13 +117,23 @@ const campos: Record<string, Campo> = {
     label: "Cuenta",
     icon: Wallet,
     required: true,
-    options: CUENTAS.map((cuenta) => ({ value: cuenta, label: cuenta })),
-    defaultOption: "Banco principal",
+    options: [],
+    defaultOption: "",
     placeholder: "Banco principal",
   },
 };
 
-function CampoInput({ campo }: { campo: Campo }) {
+type CampoInputProps = {
+  campo: Campo;
+  value?: string;
+  onChange?: (value: string) => void;
+};
+
+function CampoInput({
+  campo,
+  value,
+  onChange,
+}: CampoInputProps) {
   if (campo.options) {
     return (
       <div>
@@ -139,9 +147,12 @@ function CampoInput({ campo }: { campo: Campo }) {
           id={campo.id}
           label={campo.label}
           required={campo.required}
+          value={value}
           defaultValue={campo.defaultOption}
+          onValueChange={onChange}
           options={campo.options}
           icon={campo.icon}
+          disabled={campo.options.length === 0}
         />
       </div>
     );
@@ -180,6 +191,62 @@ function CampoInput({ campo }: { campo: Campo }) {
 
 export function ExpenseForm({ onCancel }: { onCancel?: () => void }) {
   const [estado, setEstado] = useState<"Pagado" | "Pendiente">("Pagado");
+  const [suppliers, setSupplier] = useState<ContactRecord[]>([]);
+  const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
+  const [formaPago, setFormaPago] = useState<FormaPago>("cash");
+  const [cuentaId, setCuentaId] = useState("");
+  
+  const tiposCompatibles = CUENTAS_COMPATIBLES[formaPago];
+  
+  const cuentasDisponibles = accounts.filter(cuenta =>
+    tiposCompatibles.includes(cuenta.type as never)
+  );
+
+  // Campos adaptados con los datos traidos de la API
+  const camposFormulario: Record<string, Campo> = {
+    ...campos,
+
+    proveedor: {
+      ...campos.proveedor,
+      options: suppliers.map(supplier => ({
+        value: String(supplier.id),
+        label: supplier.name,
+      })),
+    },
+  
+    cuenta: {
+      ...campos.cuenta,
+      options: cuentasDisponibles.map(cuenta => ({
+        value: cuenta.id,
+        label: cuenta.name,
+      }))
+    },
+  
+    formaPago: {
+      ...campos.formaPago,
+      options: FORMAS_DE_PAGO.map((forma) => ({
+        value: forma.value,
+        label: forma.label,
+      })),
+    },
+  };
+
+  const fetchAllData = async () => {
+    try {
+      const contactos = await listContacts();
+      const cuentas = await listFinancialAccounts();
+  
+      const proveedor = contactos.filter(c => c.kind !== "client");
+      setSupplier(proveedor);
+      setAccounts(cuentas);
+    } catch (error) {
+      
+    }
+  }
+  
+  useEffect(() => {
+    fetchAllData();
+  }, []);
 
   return (
     <>
@@ -211,20 +278,27 @@ export function ExpenseForm({ onCancel }: { onCancel?: () => void }) {
         className="mt-8 rounded-2xl border border-border bg-surface p-6 sm:p-8"
       >
         <div className="space-y-5">
-          <CampoInput campo={campos.concepto} />
+          <CampoInput campo={camposFormulario.concepto} />
 
           <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
-            <CampoInput campo={campos.formaPago} />
-            <CampoInput campo={campos.monto} />
-            <CampoInput campo={campos.fecha} />
+            <CampoInput
+              campo={camposFormulario.formaPago}
+              value={formaPago}
+              onChange={(value) => {
+                setFormaPago(value as FormaPago);
+                setCuentaId("");
+              }}
+            />
+            <CampoInput campo={camposFormulario.monto} />
+            <CampoInput campo={camposFormulario.fecha} />
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <CampoInput campo={campos.proveedor} />
+            <CampoInput campo={camposFormulario.proveedor} />
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <CampoInput campo={campos.categoria} />
+            <CampoInput campo={camposFormulario.categoria} />
             <AnimatePresence initial={false}>
               {estado === "Pagado" ? (
                 <motion.div
@@ -232,7 +306,11 @@ export function ExpenseForm({ onCancel }: { onCancel?: () => void }) {
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                 >
-                  <CampoInput campo={campos.cuenta} />
+                  <CampoInput
+                    campo={camposFormulario.cuenta}
+                    value={cuentaId}
+                    onChange={setCuentaId}
+                  />
                 </motion.div>
               ) : (
                 <motion.div

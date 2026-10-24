@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
-  Euro,
+  DollarSign,
   MessageSquareText,
   PenLine,
   Tag,
@@ -20,10 +20,26 @@ import {
 import { Select } from "../ui/select";
 import { DateInput } from "../ui/date-input";
 
-const CATEGORIAS = ["Ventas", "Servicios", "Otros"];
-const CUENTAS = ["Banco principal", "Efectivo"];
-const CLIENTES = ["Público en General", "Acme S.A. de C.V.", "Minutas Digitales"];
-const FORMAS_DE_PAGO = ["Efectivo", "Transferencia", "Tarjeta", "Cheque", "Otro"];
+import { listContacts, type ContactRecord } from "@/lib/services/contacts";
+import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
+
+const FORMAS_DE_PAGO = [
+  { value: "cash", label: "Efectivo" },
+  { value: "bank_transfer", label: "Transferencia bancaria" },
+  { value: "credit_card", label: "Tarjeta de crédito" },
+  { value: "debit_card", label: "Tarjeta de débito" },
+  { value: "other", label: "Otro" },
+] as const;
+
+const CUENTAS_COMPATIBLES = {
+  cash: ["cash"],
+  bank_transfer: ["bank"],
+  credit_card: ["credit_card"],
+  debit_card: ["bank", "digital_wallet"],
+  other: ["cash", "bank", "credit_card", "digital_wallet", "other"],
+} as const;
+
+type FormaPago = keyof typeof CUENTAS_COMPATIBLES;
 
 const fieldClasses =
   "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4 transition-colors focus-within:border-primary/50";
@@ -58,7 +74,7 @@ const campos: Record<string, Campo> = {
   monto: {
     id: "income-amount",
     label: "Monto",
-    icon: Euro,
+    icon: DollarSign,
     type: "text",
     required: true,
     placeholder: "0,00",
@@ -77,8 +93,8 @@ const campos: Record<string, Campo> = {
     label: "Cliente",
     icon: User,
     required: true,
-    options: CLIENTES.map((cliente) => ({ value: cliente, label: cliente })),
-    defaultOption: CLIENTES[0],
+    options: [],
+    defaultOption: "",
     placeholder: "Consumidor final",
   },
   formaPago: {
@@ -86,8 +102,8 @@ const campos: Record<string, Campo> = {
     label: "Forma de pago",
     icon: CreditCard,
     required: true,
-    options: FORMAS_DE_PAGO.map((forma) => ({ value: forma, label: forma })),
-    defaultOption: FORMAS_DE_PAGO[0],
+    options: [],
+    defaultOption: "",
     placeholder: "Efectivo",
   },
   categoria: {
@@ -95,7 +111,7 @@ const campos: Record<string, Campo> = {
     label: "Categoría",
     icon: Tag,
     required: true,
-    options: CATEGORIAS.map((categoria) => ({ value: categoria, label: categoria })),
+    options: [],
     defaultOption: "Ventas",
     placeholder: "Ventas",
   },
@@ -104,13 +120,23 @@ const campos: Record<string, Campo> = {
     label: "Cuenta",
     icon: Wallet,
     required: true,
-    options: CUENTAS.map((cuenta) => ({ value: cuenta, label: cuenta })),
+    options: [],
     defaultOption: "Banco principal",
     placeholder: "Banco principal",
   },
 };
 
-function CampoInput({ campo }: { campo: Campo }) {
+type CampoInputProps = {
+  campo: Campo;
+  value?: string;
+  onChange?: (value: string) => void;
+};
+
+function CampoInput({
+  campo,
+  value,
+  onChange,
+}: CampoInputProps) {
   if (campo.options) {
     return (
       <div>
@@ -121,9 +147,12 @@ function CampoInput({ campo }: { campo: Campo }) {
           id={campo.id}
           label={campo.label}
           required={campo.required}
+          value={value}
           defaultValue={campo.defaultOption}
+          onValueChange={onChange}
           options={campo.options}
           icon={campo.icon}
+          disabled={campo.options.length === 0}
         />
       </div>
     );
@@ -160,6 +189,63 @@ function CampoInput({ campo }: { campo: Campo }) {
 
 export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
   const [estado, setEstado] = useState<"Cobrado" | "Pendiente">("Cobrado");
+  const [clients, setClients] = useState<ContactRecord[]>([]);
+  const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
+  const [formaPago, setFormaPago] = useState<FormaPago>("cash");
+  const [cuentaId, setCuentaId] = useState("");
+
+  const tiposCompatibles = CUENTAS_COMPATIBLES[formaPago];
+
+  const cuentasDisponibles = accounts.filter(cuenta =>
+    tiposCompatibles.includes(cuenta.type as never)
+  );
+
+  // Campos adaptados con los datos traidos de la API
+  const camposFormulario: Record<string, Campo> = {
+    ...campos,
+
+    cliente: {
+      ...campos.cliente,
+      options: clients.map(cliente => ({
+        value: String(cliente.id),
+        label: cliente.name,
+      })),
+    },
+
+    cuenta: {
+      ...campos.cuenta,
+      options: cuentasDisponibles.map(cuenta => ({
+        value: cuenta.id,
+        label: cuenta.name,
+      }))
+    },
+
+    formaPago: {
+    ...campos.formaPago,
+    options: FORMAS_DE_PAGO.map((forma) => ({
+      value: forma.value,
+      label: forma.label,
+    })),
+  },
+  };
+
+  const fetchAllData = async () => {
+    try {
+      const contactos = await listContacts();
+      const cuentas = await listFinancialAccounts();
+
+      const clientes = contactos.filter(c => c.kind !== "supplier");
+      setClients(clientes);
+      setAccounts(cuentas);
+
+    } catch (error) {
+      
+    }
+  }
+
+  useEffect(() => {
+    fetchAllData();
+  }, []);
 
   return (
     <>
@@ -191,28 +277,39 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
         className="mt-8 rounded-2xl border border-border bg-surface p-6 sm:p-8"
       >
         <div className="space-y-5">
-          <CampoInput campo={campos.concepto} />
+          <CampoInput campo={camposFormulario.concepto} />
 
           <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
-            <CampoInput campo={campos.formaPago} />
-            <CampoInput campo={campos.monto} />
-            <CampoInput campo={campos.fecha} />
+            <CampoInput
+              campo={camposFormulario.formaPago}
+              value={formaPago}
+              onChange={(value) => {
+                setFormaPago(value as FormaPago);
+                setCuentaId("");
+              }}
+            />
+            <CampoInput campo={camposFormulario.monto} />
+            <CampoInput campo={camposFormulario.fecha} />
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <CampoInput campo={campos.cliente} />
+            <CampoInput campo={camposFormulario.cliente} />
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <CampoInput campo={campos.categoria} />
+            <CampoInput campo={camposFormulario.categoria} />
             <AnimatePresence initial={false}>
               {estado === "Cobrado" ? (
                 <motion.div
                   key="cuenta"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  >
-                  <CampoInput campo={campos.cuenta} />
+                >
+                  <CampoInput
+                    campo={camposFormulario.cuenta}
+                    value={cuentaId}
+                    onChange={setCuentaId}
+                  />
                 </motion.div>
               ) : (
                 <motion.div

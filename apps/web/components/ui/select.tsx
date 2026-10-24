@@ -14,6 +14,7 @@ type SelectProps = {
   label: string;
   options: Option[];
   defaultValue?: string;
+  value?: string;
   icon?: ComponentType<{ className?: string }>;
   compact?: boolean;
   required?: boolean;
@@ -26,6 +27,7 @@ export function Select({
   label,
   options,
   defaultValue = "",
+  value: controlledValue,
   icon: Icon,
   compact = false,
   required = false,
@@ -35,12 +37,14 @@ export function Select({
   const generatedId = useId();
   const listId = `${id ?? generatedId}-options`;
 
-  const [value, setValue] = useState(defaultValue);
+  const [internalValue, setInternalValue] = useState(defaultValue);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef({ text: "", time: 0 });
+
+  const value = controlledValue ?? internalValue;
 
   const selectedOption = options.find((option) => option.value === value);
   const selectedIndex = options.findIndex((option) => option.value === value);
@@ -81,7 +85,10 @@ export function Select({
 
     if (!option) return;
 
-    setValue(option.value);
+    if (controlledValue === undefined) {
+      setInternalValue(option.value);
+    }
+    
     onValueChange?.(option.value);
     setOpen(false);
   }
@@ -171,7 +178,9 @@ export function Select({
     if (index === -1) return;
     setActiveIndex(index);
     if (!open) {
-      setValue(options[index].value);
+      if (controlledValue === undefined) {
+        setInternalValue(options[index].value);
+      }
       onValueChange?.(options[index].value);
     }
   }

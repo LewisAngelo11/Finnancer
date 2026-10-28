@@ -3,7 +3,9 @@
 import { Archive, Eye, MoreHorizontal, Pencil, Tags } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+
+import { Skeleton } from "@/components/ui/skeleton";
 
 import type { Categoria, TipoCategoria } from "./category-form-dialog";
 
@@ -191,27 +193,56 @@ function CategoryMenu({
 
 export function CategoriesTable({
   categorias,
+  loading = false,
   onView,
   onEdit,
   onArchive,
 }: {
   categorias: Categoria[];
+  loading?: boolean;
   onView: (categoria: Categoria) => void;
   onEdit: (categoria: Categoria) => void;
   onArchive: (categoria: Categoria) => void;
 }) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
+  const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
 
   return (
-    <div className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
+    <div
+      className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
+      aria-busy={loading}
+    >
       <div className="flex items-center justify-between gap-3 p-4">
         <h2 className="flex items-center gap-2 font-display text-base font-semibold">
           <Tags className="h-4 w-4 text-primary" />
           Categorías personalizadas
         </h2>
-        <span className="text-xs text-muted-foreground">
-          {categorias.length} {categorias.length === 1 ? "categoría" : "categorías"}
-        </span>
+        {loading ? <span className="sr-only">Cargando categorías</span> : null}
+        <AnimatePresence mode="wait" initial={false}>
+          {loading ? (
+            <motion.span
+              key="count-skeleton"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
+              <Skeleton width={72} height={12} radius={6} />
+            </motion.span>
+          ) : (
+            <motion.span
+              key="count"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+              className="text-xs text-muted-foreground"
+            >
+              {categorias.length} {categorias.length === 1 ? "categoría" : "categorías"}
+            </motion.span>
+          )}
+        </AnimatePresence>
       </div>
 
       <div className="max-w-full overflow-x-auto">
@@ -224,10 +255,54 @@ export function CategoriesTable({
               <th className="px-3 py-3 font-medium">Acciones</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
-            {categorias.map((categoria, index) => (
+          <AnimatePresence mode="wait" initial={false}>
+            {loading ? (
+              <motion.tbody
+                key="skeleton"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={fade}
+                className="divide-y divide-border"
+              >
+              {Array.from({ length: 3 }, (_, index) => (
+                <tr key={index}>
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <Skeleton width={36} height={36} radius={12} />
+                      <Skeleton width={128} height={14} />
+                    </div>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <Skeleton width={220} height={14} />
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <Skeleton width={72} height={24} radius={999} />
+                  </td>
+                  <td className="px-3 py-3.5">
+                    <Skeleton width={32} height={32} radius={8} />
+                  </td>
+                </tr>
+              ))}
+              </motion.tbody>
+            ) : (
+              <motion.tbody
+                key="ready"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={fade}
+                className="divide-y divide-border"
+              >
+            {categorias.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-5 py-10 text-center text-sm text-subtle">
+                  Aún no tienes categorías personalizadas.
+                </td>
+              </tr>
+            ) : categorias.map((categoria, index) => (
               <tr
-                key={categoria.nombre}
+                key={categoria.id ?? categoria.nombre}
                 className="transition-colors hover:bg-overlay-soft"
               >
                 <td className="px-5 py-3.5">
@@ -249,9 +324,9 @@ export function CategoriesTable({
                 <td className="px-3 py-3.5">
                   <CategoryMenu
                     categoryName={categoria.nombre}
-                    opensUp={index > 0 && index >= categorias.length - 2}
-                    open={openMenu === categoria.nombre}
-                    onOpenChange={(open) => setOpenMenu(open ? categoria.nombre : null)}
+                    opensUp={index > 0 || categorias.length - 1 === index}
+                    open={openMenu === (categoria.id ?? categoria.nombre)}
+                    onOpenChange={(open) => setOpenMenu(open ? (categoria.id ?? categoria.nombre) : null)}
                     onView={() => onView(categoria)}
                     onEdit={() => onEdit(categoria)}
                     onArchive={() => onArchive(categoria)}
@@ -259,7 +334,9 @@ export function CategoriesTable({
                 </td>
               </tr>
             ))}
-          </tbody>
+              </motion.tbody>
+            )}
+          </AnimatePresence>
         </table>
       </div>
     </div>

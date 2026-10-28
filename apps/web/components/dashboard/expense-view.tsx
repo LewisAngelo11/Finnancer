@@ -15,13 +15,17 @@ import {
   Wallet,
 } from "lucide-react";
 import { Select } from "../ui/select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CategoryFormDialog,
+  categoriaFromRecord,
   type Categoria,
   type CategoryDialogMode,
+  type CategoryDraft
 } from "./category-form-dialog";
 import { CategoriesTable } from "./categories-table";
+import { ApiError } from "@/lib/services/api";
+import { createCategory, customCategoriesOf, listCategories } from "@/lib/services/categories";
 
 const stats = [
   {
@@ -96,30 +100,6 @@ const gastos: Gasto[] = [
   },
 ];
 
-const categoriasIniciales: Categoria[] = [
-  {
-    nombre: "Renta",
-    descripcion: "Arrendamiento de oficinas y locales.",
-    tipo: "Gasto",
-  },
-  {
-    nombre: "Software",
-    descripcion: "Licencias y suscripciones de herramientas digitales.",
-    tipo: "Gasto",
-  },
-  {
-    nombre: "Marketing",
-    descripcion: "Publicidad, campañas y promoción.",
-    tipo: "Gasto",
-  },
-  { nombre: "Suministros", tipo: "Gasto" },
-  {
-    nombre: "Servicios",
-    descripcion: "Internet, luz, agua y otros servicios básicos.",
-    tipo: "Gasto",
-  },
-];
-
 const CUENTAS = ["Banco principal", "Tarjeta empresarial", "Efectivo"];
 
 function EstadoBadge({ estado }: { estado: Gasto["estado"] }) {
@@ -164,11 +144,63 @@ export function ExpenseView({
 }: {
   onNewExpense?: () => void;
 }) {
-  const [categorias, setCategorias] = useState(categoriasIniciales);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [categoryDialog, setCategoryDialog] = useState<{
     mode: CategoryDialogMode;
     categoria?: Categoria;
   } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    listCategories()
+      .then((records) => {
+        if (!active) return;
+        setCategorias(customCategoriesOf(records, "expense").map(categoriaFromRecord));
+        setLoadError("");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(
+          error instanceof ApiError ? error.message : "No se pudieron cargar las categorías.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingCategories(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+  
+  async function createNewCategory(draft: CategoryDraft) {
+    const { category } = await createCategory({
+      name: draft.nombre,
+      description: draft.descripcion || null,
+      type: "income",
+    });
+  
+    const created = categoriaFromRecord(category);
+  
+    setCategorias((actuales) =>
+      [...actuales, created].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+    );
+  }
+
+  function openForm() {
+    setCategoryDialog({ mode: "crear" });
+  }
+
+  function openEditor(categoria: Categoria) {
+    setCategoryDialog({ mode: "editar", categoria });
+  }
+
+  function openViewer(categoria: Categoria) {
+    setCategoryDialog({ mode: "ver", categoria });
+  }
 
   return (
     <>
@@ -330,16 +362,22 @@ export function ExpenseView({
           onClose={() => setCategoryDialog(null)}
           mode={categoryDialog?.mode}
           categoria={categoryDialog?.categoria}
+          onCreate={createNewCategory}
         />
       </div>
 
+      {loadError ? (
+        <p role="alert" className="mt-4 text-sm text-red-400">{loadError}</p>
+      ) : null}
+
       <CategoriesTable
         categorias={categorias}
-        onView={(categoria) => setCategoryDialog({ mode: "ver", categoria })}
-        onEdit={(categoria) => setCategoryDialog({ mode: "editar", categoria })}
+        loading={loadingCategories}
+        onView={(categoria) => openViewer(categoria)}
+        onEdit={(categoria) => openEditor(categoria)}
         onArchive={(categoria) =>
           setCategorias((actuales) =>
-            actuales.filter((actual) => actual.nombre !== categoria.nombre)
+            actuales.filter((actual) => actual.id !== categoria.id)
           )
         }
       />

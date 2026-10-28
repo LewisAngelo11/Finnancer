@@ -14,13 +14,17 @@ import {
 } from "lucide-react";
 
 import { Select } from "../ui/select";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CategoryFormDialog,
+  categoriaFromRecord,
   type Categoria,
   type CategoryDialogMode,
+  type CategoryDraft
 } from "./category-form-dialog";
 import { CategoriesTable } from "./categories-table";
+import { ApiError } from "@/lib/services/api";
+import { createCategory, customCategoriesOf, listCategories } from "@/lib/services/categories";
 
 const stats = [
   {
@@ -95,21 +99,6 @@ const ingresos: Ingreso[] = [
   },
 ];
 
-const categoriasIniciales: Categoria[] = [
-  {
-    nombre: "Ventas",
-    descripcion: "Ingresos por venta de productos y suscripciones.",
-    tipo: "Ingreso",
-  },
-  {
-    nombre: "Servicios",
-    descripcion: "Consultorías y servicios profesionales facturados.",
-    tipo: "Ingreso",
-  },
-  { nombre: "Otros", tipo: "Ingreso" },
-];
-
-export const CATEGORIAS = categoriasIniciales.map((categoria) => categoria.nombre);
 const CUENTAS = ["Banco principal", "Efectivo"];
 
 function EstadoBadge({ estado }: { estado: Ingreso["estado"] }) {
@@ -153,11 +142,63 @@ export function IncomeView({
 }: {
   onNewIncome?: () => void;
 }) {
-  const [categorias, setCategorias] = useState(categoriasIniciales);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [loadingCategories, setLoadingCategories] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [categoryDialog, setCategoryDialog] = useState<{
     mode: CategoryDialogMode;
     categoria?: Categoria;
   } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    listCategories()
+      .then((records) => {
+        if (!active) return;
+        setCategorias(customCategoriesOf(records, "income").map(categoriaFromRecord));
+        setLoadError("");
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(
+          error instanceof ApiError ? error.message : "No se pudieron cargar las categorías.",
+        );
+      })
+      .finally(() => {
+        if (active) setLoadingCategories(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function createNewCategory(draft: CategoryDraft) {
+    const { category } = await createCategory({
+      name: draft.nombre,
+      description: draft.descripcion || null,
+      type: "income",
+    });
+
+    const created = categoriaFromRecord(category);
+
+    setCategorias((actuales) =>
+      [...actuales, created].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+    );
+  }
+
+  function openForm() {
+    setCategoryDialog({ mode: "crear" });
+  }
+
+  function openEditor(categoria: Categoria) {
+    setCategoryDialog({ mode: "editar", categoria });
+  }
+
+  function openViewer(categoria: Categoria) {
+    setCategoryDialog({ mode: "ver", categoria });
+  }
 
   return (
     <>
@@ -177,7 +218,7 @@ export function IncomeView({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setCategoryDialog({ mode: "crear" })}
+            onClick={openForm}
             className="flex items-center gap-2 rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium transition-colors hover:bg-overlay-strong hover:text-foreground"
           >
             <Plus className="h-4 w-4" />
@@ -319,16 +360,22 @@ export function IncomeView({
           onClose={() => setCategoryDialog(null)}
           mode={categoryDialog?.mode}
           categoria={categoryDialog?.categoria}
+          onCreate={createNewCategory}
         />
       </div>
 
+      {loadError ? (
+        <p role="alert" className="mt-4 text-sm text-red-400">{loadError}</p>
+      ) : null}
+
       <CategoriesTable
         categorias={categorias}
-        onView={(categoria) => setCategoryDialog({ mode: "ver", categoria })}
-        onEdit={(categoria) => setCategoryDialog({ mode: "editar", categoria })}
+        loading={loadingCategories}
+        onView={(categoria) => openViewer(categoria)}
+        onEdit={(categoria) => openEditor(categoria)}
         onArchive={(categoria) =>
           setCategorias((actuales) =>
-            actuales.filter((actual) => actual.nombre !== categoria.nombre)
+            actuales.filter((actual) => actual.id !== categoria.id)
           )
         }
       />

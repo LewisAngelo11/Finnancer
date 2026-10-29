@@ -24,6 +24,10 @@ import { TimeInput } from "../ui/time-input";
 import { listContacts, type ContactRecord } from "@/lib/services/contacts";
 import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
 
+import { categoriaFromRecord, type Categoria } from "./category-form-dialog";
+import { categoriesOf, listCategories } from "@/lib/services/categories";
+import { ApiError } from "@/lib/services/api";
+
 const FORMAS_DE_PAGO = [
   { value: "cash", label: "Efectivo" },
   { value: "bank_transfer", label: "Transferencia bancaria" },
@@ -212,7 +216,9 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
   const [clients, setClients] = useState<ContactRecord[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [formaPago, setFormaPago] = useState<FormaPago>("cash");
+  const [categories, setCategories] = useState<Categoria[]>([]);
   const [cuentaId, setCuentaId] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const tiposCompatibles = CUENTAS_COMPATIBLES[formaPago];
 
@@ -241,25 +247,41 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
     },
 
     formaPago: {
-    ...campos.formaPago,
-    options: FORMAS_DE_PAGO.map((forma) => ({
-      value: forma.value,
-      label: forma.label,
-    })),
-  },
+      ...campos.formaPago,
+      options: FORMAS_DE_PAGO.map((forma) => ({
+        value: forma.value,
+        label: forma.label,
+      })),
+    },
+
+    categoria: {
+      ...campos.categoria,
+      options: categories.map(categoria => ({
+        value: String(categoria.id),
+        label: categoria.nombre,
+      })),
+    }
   };
 
   const fetchAllData = async () => {
     try {
       const contactos = await listContacts();
       const cuentas = await listFinancialAccounts();
+      const categorias = await listCategories();
 
       const clientes = contactos.filter(c => c.kind !== "supplier");
       setClients(clientes);
       setAccounts(cuentas);
+      setCategories(
+        categoriesOf(categorias, "income").map(categoriaFromRecord)
+      );
 
-    } catch (error) {
-      
+    } catch (error: unknown) {
+      setLoadError(
+        error instanceof ApiError
+          ? error.message
+          : "No se pudieron cargar los datos necesarios."
+      );
     }
   }
 

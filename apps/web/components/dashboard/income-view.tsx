@@ -24,7 +24,7 @@ import {
 } from "./category-form-dialog";
 import { CategoriesTable } from "./categories-table";
 import { ApiError } from "@/lib/services/api";
-import { createCategory, updateCategory, customCategoriesOf, listCategories, CategoryRecord } from "@/lib/services/categories";
+import { createCategory, updateCategory, customCategoriesOf, listCategories, categoriesOf } from "@/lib/services/categories";
 
 const stats = [
   {
@@ -143,6 +143,7 @@ export function IncomeView({
   onNewIncome?: () => void;
 }) {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [customCategories, setCustomCategories] = useState<Categoria[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [categoryDialog, setCategoryDialog] = useState<{
@@ -153,26 +154,42 @@ export function IncomeView({
   useEffect(() => {
     let active = true;
 
-    listCategories()
-      .then((records) => {
+    const loadCategories = async () => {
+      try {
+        const records = await listCategories();
+
         if (!active) return;
-        setCategorias(customCategoriesOf(records, "income").map(categoriaFromRecord));
-        setLoadError("");
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setLoadError(
-          error instanceof ApiError ? error.message : "No se pudieron cargar las categorías.",
+
+        // Todas las categorías
+        setCategorias(
+          categoriesOf(records, "income").map(categoriaFromRecord)
         );
-      })
-      .finally(() => {
+
+        // Solo las categorías personalizadas
+        setCustomCategories(
+          customCategoriesOf(records, "income").map(categoriaFromRecord)
+        )
+        setLoadError("");
+      } catch (error: unknown) {
+        if (!active) return;
+
+        setLoadError(
+          error instanceof ApiError
+            ? error.message
+            : "No se pudieron cargar las categorías.",
+        );
+      } finally {
         if (active) setLoadingCategories(false);
-      });
+      }
+    };
+
+    loadCategories();
 
     return () => {
       active = false;
     };
   }, []);
+
 
   async function createNewCategory(draft: CategoryDraft) {
     const { category } = await createCategory({
@@ -183,7 +200,7 @@ export function IncomeView({
 
     const created = categoriaFromRecord(category);
 
-    setCategorias((actuales) =>
+    setCustomCategories((actuales) =>
       [...actuales, created].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
     );
   }
@@ -198,7 +215,7 @@ export function IncomeView({
 
     const updated = categoriaFromRecord(category);
 
-    setCategorias((actuales) => 
+    setCustomCategories((actuales) => 
       actuales.map((categoria) => 
         categoria.id === updated.id
           ? { ...categoria, nombre: updated.nombre, descripcion: updated.descripcion}
@@ -389,7 +406,7 @@ export function IncomeView({
       ) : null}
 
       <CategoriesTable
-        categorias={categorias}
+        categorias={customCategories}
         loading={loadingCategories}
         onView={(categoria) => openViewer(categoria)}
         onEdit={(categoria) => openEditor(categoria)}

@@ -332,14 +332,14 @@ export function Select({
                   onClick={() => selectOption(index)}
                   className={[
                     "flex cursor-pointer items-center gap-3",
-                    "rounded-lg px-3 py-2.5 text-sm",
+                    "rounded-lg px-3 py-2.5 text-sm overflow-hidden",
                     isActive ? "bg-overlay-strong" : "",
                     isSelected
                       ? "font-medium text-foreground"
                       : "text-muted-foreground",
                   ].join(" ")}
                 >
-                  <span className="flex-1">
+                  <span className="flex-1 truncate">
                     {option.label}
                   </span>
 

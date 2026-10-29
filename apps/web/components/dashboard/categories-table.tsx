@@ -245,7 +245,7 @@ export function CategoriesTable({
         </AnimatePresence>
       </div>
 
-      <div className="max-w-full overflow-x-auto">
+      <div className="max-w-full max-h-80 overflow-x-auto">
         <table className="w-full min-w-140 text-left text-sm">
           <thead>
             <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">

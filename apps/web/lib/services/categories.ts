@@ -56,6 +56,16 @@ export function normalizeCategoryRecord(value: unknown): CategoryRecord | null {
   };
 }
 
+// Retorna todas las categorías no archivadas, generales como custom
+export function categoriesOf(records: CategoryRecord[], type: CategoryType) {
+  return records.filter(
+    (record) =>
+      record.archived_at === null &&
+      record.type === type,
+  );
+}
+
+// Retorna todas las categorías custom no archivadas
 export function customCategoriesOf(records: CategoryRecord[], type: CategoryType) {
   return records.filter(
     (record) =>

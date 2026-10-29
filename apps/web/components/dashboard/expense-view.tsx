@@ -25,7 +25,7 @@ import {
 } from "./category-form-dialog";
 import { CategoriesTable } from "./categories-table";
 import { ApiError } from "@/lib/services/api";
-import { createCategory, updateCategory, customCategoriesOf, listCategories } from "@/lib/services/categories";
+import { createCategory, updateCategory, customCategoriesOf, listCategories, categoriesOf } from "@/lib/services/categories";
 
 const stats = [
   {
@@ -145,6 +145,7 @@ export function ExpenseView({
   onNewExpense?: () => void;
 }) {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [customCategories, setCustomCategories] = useState<Categoria[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [categoryDialog, setCategoryDialog] = useState<{
@@ -155,37 +156,53 @@ export function ExpenseView({
   useEffect(() => {
     let active = true;
 
-    listCategories()
-      .then((records) => {
+    const loadCategories = async () => {
+      try {
+        const records = await listCategories();
+
         if (!active) return;
-        setCategorias(customCategoriesOf(records, "expense").map(categoriaFromRecord));
-        setLoadError("");
-      })
-      .catch((error: unknown) => {
-        if (!active) return;
-        setLoadError(
-          error instanceof ApiError ? error.message : "No se pudieron cargar las categorías.",
+
+        // Todas las categorías
+        setCategorias(
+          categoriesOf(records, "expense").map(categoriaFromRecord)
         );
-      })
-      .finally(() => {
+
+        // Solo las categorías personalizadas
+        setCustomCategories(
+          customCategoriesOf(records, "expense").map(categoriaFromRecord)
+        )
+        setLoadError("");
+      } catch (error: unknown) {
+        if (!active) return;
+
+        setLoadError(
+          error instanceof ApiError
+            ? error.message
+            : "No se pudieron cargar las categorías.",
+        );
+      } finally {
         if (active) setLoadingCategories(false);
-      });
+      }
+    };
+
+    loadCategories();
 
     return () => {
       active = false;
     };
   }, []);
+
   
   async function createNewCategory(draft: CategoryDraft) {
     const { category } = await createCategory({
       name: draft.nombre,
       description: draft.descripcion || null,
-      type: "income",
+      type: "expense",
     });
   
     const created = categoriaFromRecord(category);
   
-    setCategorias((actuales) =>
+    setCustomCategories((actuales) =>
       [...actuales, created].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
     );
   }
@@ -200,7 +217,7 @@ export function ExpenseView({
   
       const updated = categoriaFromRecord(category);
   
-      setCategorias((actuales) => 
+      setCustomCategories((actuales) => 
         actuales.map((categoria) => 
           categoria.id === updated.id
             ? { ...categoria, nombre: updated.nombre, descripcion: updated.descripcion }
@@ -391,7 +408,7 @@ export function ExpenseView({
       ) : null}
 
       <CategoriesTable
-        categorias={categorias}
+        categorias={customCategories}
         loading={loadingCategories}
         onView={(categoria) => openViewer(categoria)}
         onEdit={(categoria) => openEditor(categoria)}

@@ -24,7 +24,7 @@ import {
 } from "./category-form-dialog";
 import { CategoriesTable } from "./categories-table";
 import { ApiError } from "@/lib/services/api";
-import { createCategory, customCategoriesOf, listCategories } from "@/lib/services/categories";
+import { createCategory, updateCategory, customCategoriesOf, listCategories, CategoryRecord } from "@/lib/services/categories";
 
 const stats = [
   {
@@ -185,6 +185,25 @@ export function IncomeView({
 
     setCategorias((actuales) =>
       [...actuales, created].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+    );
+  }
+
+  async function updateOneCategory(draft: CategoryDraft) {
+    const { category } = await updateCategory({
+      id: draft.id ?? "",
+      name: draft.nombre,
+      description: draft.descripcion || null,
+      type: "income",
+    });
+
+    const updated = categoriaFromRecord(category);
+
+    setCategorias((actuales) => 
+      actuales.map((categoria) => 
+        categoria.id === updated.id
+          ? { ...categoria, nombre: updated.nombre, descripcion: updated.descripcion}
+          : categoria
+      )
     );
   }
 
@@ -361,6 +380,7 @@ export function IncomeView({
           mode={categoryDialog?.mode}
           categoria={categoryDialog?.categoria}
           onCreate={createNewCategory}
+          onEdit={updateOneCategory}
         />
       </div>
 

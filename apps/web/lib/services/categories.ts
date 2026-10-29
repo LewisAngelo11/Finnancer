@@ -18,6 +18,13 @@ export type CreateCategoryInput = {
   type: CategoryType;
 };
 
+export type UpdateCategoryInput = {
+  id: string;
+  name: string;
+  description: string | null;
+  type: CategoryType;
+}
+
 function isCategoryType(value: unknown): value is CategoryType {
   return value === "income" || value === "expense";
 }
@@ -78,4 +85,12 @@ export async function listCategories() {
     const category = normalizeCategoryRecord(row);
     return category ? [category] : [];
   });
+}
+
+export async function updateCategory(input: UpdateCategoryInput) {
+  return apiRequest<{ category: CategoryRecord }>(
+    "/api/categories",
+    { method: "PATCH", body: input },
+    "No se pudo actualizar la categoría.",
+  );
 }

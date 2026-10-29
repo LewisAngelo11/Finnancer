@@ -1,12 +1,12 @@
 "use client";
 
 import { Pencil, Plus, X } from "lucide-react";
-import { useEffect, useState, type SubmitEvent } from "react";
+import { SetStateAction, useEffect, useState, type SubmitEvent } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 
 import { ApiError } from "@/lib/services/api";
-import type { CategoryRecord } from "@/lib/services/categories";
+import { listCategories, type CategoryRecord } from "@/lib/services/categories";
 
 const labelClasses =
   "mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground";
@@ -24,6 +24,7 @@ export type Categoria = {
 };
 
 export type CategoryDraft = {
+  id?: string;
   nombre: string;
   descripcion: string;
 };
@@ -69,6 +70,7 @@ type CategoryFormDialogProp = {
   mode?: CategoryDialogMode;
   categoria?: Categoria;
   onCreate?: (draft: CategoryDraft) => Promise<void>;
+  onEdit?: (draft: CategoryDraft) => Promise<void>;
 };
 
 export function CategoryFormDialog({
@@ -78,8 +80,10 @@ export function CategoryFormDialog({
   mode = "crear",
   categoria,
   onCreate,
+  onEdit
 }: CategoryFormDialogProp) {
   const [portalRoot, setPortalRoot] = useState<HTMLElement | null>(null);
+  const [idCategory, setIdCategory] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [nameError, setNameError] = useState("");
@@ -102,7 +106,7 @@ export function CategoryFormDialog({
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || mode !== "crear" || !onCreate) return;
+    if (saving || !onCreate || !onEdit) return;
 
     const nextName = name.trim();
     const nextDescription = description.trim();
@@ -114,11 +118,19 @@ export function CategoryFormDialog({
     setSaving(true);
 
     try {
-      await onCreate({ nombre: nextName, descripcion: nextDescription });
+      if (mode === "crear") {
+        await onCreate({ nombre: nextName, descripcion: nextDescription });
+      } else {
+        await onEdit({ id: idCategory, nombre: nextName, descripcion: nextDescription });
+      }
       closeForm();
     } catch (error) {
       setSubmitError(
-        error instanceof ApiError ? error.message : "No se pudo registrar la categoría.",
+        error instanceof ApiError
+          ? error.message
+          : mode === "crear" 
+            ? "No se pudo registrar la categoría."
+            : "No se pudo actualizar la categoría.",
       );
     } finally {
       resetForm(); // Resetear el formulario
@@ -132,6 +144,7 @@ export function CategoryFormDialog({
   }
 
   useEffect(() => {
+    setIdCategory(categoria?.id ?? "")
     setName(categoria?.nombre ?? "");
     setDescription(categoria?.descripcion ?? "");
     setNameError("");

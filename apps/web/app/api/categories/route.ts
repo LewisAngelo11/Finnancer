@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { error } from "console";
 import { NextRequest } from "next/server";
 
 type CreateCategoryBody = {
@@ -7,6 +8,14 @@ type CreateCategoryBody = {
     type: unknown;
     financial_space_id?: unknown;
 };
+
+type UpdateCategoryBody = {
+    id?: unknown;
+    name?: unknown;
+    description: unknown;
+    type: unknown;
+    financial_space_id: unknown;
+}
 
 type CategoryType = "income" | "expense";
 
@@ -49,6 +58,13 @@ type CategoryWrite = {
     type: CategoryType;
 };
 
+type CategoryUpdate = {
+    id?: string;
+    name?: string;
+    description: string | null;
+    type: CategoryType;
+}
+
 function readCategoryWrite(body: CreateCategoryBody): CategoryWrite | Response {
     const description = optionalText(body.description);
 
@@ -65,6 +81,33 @@ function readCategoryWrite(body: CreateCategoryBody): CategoryWrite | Response {
     }
 
     return {
+        name: body.name.trim(),
+        description,
+        type: body.type,
+    };
+}
+
+function readCategoryUpdate(body: UpdateCategoryBody): CategoryUpdate | Response {
+    const description = optionalText(body.description);
+    
+    if (typeof body.id !== "string") {
+        return Response.json({ error: "Datos de la categoría no válidos." }, { status: 400 });
+    }
+
+    if (body.financial_space_id === null) {
+        return Response.json({ error: "No puedes crear una categoría global." }, { status: 403 });
+    }
+
+    if (!isCategoryName(body.name) || !isCategoryType(body.type)) {
+        return Response.json({ error: "Datos de la categoría no válidos." }, { status: 400 });
+    }
+
+    if (description === undefined || (description !== null && description.length > 280)) {
+        return Response.json({ error: "Datos de la categoría no válidos." }, { status: 400 });
+    }
+
+    return {
+        id: body.id,
         name: body.name.trim(),
         description,
         type: body.type,
@@ -183,3 +226,83 @@ export async function POST(request: NextRequest) {
 
     return Response.json({ category }, { status: 201 });
 }
+
+export async function PATCH(request: NextRequest) {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getUser();
+
+    if (!data.user) {
+        return Response.json({ error: "No has iniciado sesión." }, { status: 401 });
+    }
+
+    const currentMembership = await getCurrentMembership(supabase, data.user.id);
+    const role = currentMembership.membership?.role;
+    const financialSpaceId = currentMembership.membership?.financial_space_id;
+
+    if (!role || !financialSpaceId) {
+        return Response.json({ error: "No tienes membresía activa." }, { status: 403 });
+    }
+
+    if (role !== "owner" && role !== "admin") {
+        return Response.json({ error: "No tienes permisos suficientes" }, { status: 403 });
+    }
+
+    let body: UpdateCategoryBody;
+
+    try {
+        const payload: unknown = await request.json();
+
+        if (!payload || typeof payload !== "object" || Array.isArray(payload) ) {
+            return Response.json({ error: "El cuerpo de la solicitud no es válido." }, { status: 400 });
+        }
+
+        body = payload as UpdateCategoryBody;
+    } catch {
+        return Response.json({ error: "Solicitud inválida" }, { status: 400 });
+    }
+
+    const { data: existing, error: existingError } = await supabase
+        .from("categories")
+        .select("id, type")
+        .eq("id", body.id)
+        .eq("financial_space_id", financialSpaceId)
+        .is("archived_at", null)
+        .maybeSingle();
+
+    if (existingError) {
+        return Response.json({ error: "No se pudo actualizar la categoría" }, { status: 500 });
+    }
+
+    if (!existing) {
+        return Response.json({ error: "No encontramos esa categoría." }, { status: 404 })
+    }
+
+    const update = readCategoryUpdate(body);
+
+    if (update instanceof Response) return update;
+
+    const { data: category, error: categoryError } = await supabase
+        .from("categories")
+        .update({
+            name: update.name,
+            description: update.description,
+        })
+        .eq("id", update.id)
+        .eq("type", update.type)
+        .select(categoryColumns)
+        .single();
+
+    if (categoryError) {
+        if (categoryError.code === "23505") {
+            return Response.json(
+                { error: "Ya tienes una categoría con ese nombre." },
+                { status: 409 }
+            );
+        }
+
+        console.log(categoryError);
+        return Response.json({ error: "No se pudo actualizar la categoría" }, { status: 500 });
+    }
+
+    return Response.json({ category }, { status: 200 });
+} 

@@ -25,7 +25,7 @@ import {
 } from "./category-form-dialog";
 import { CategoriesTable } from "./categories-table";
 import { ApiError } from "@/lib/services/api";
-import { createCategory, customCategoriesOf, listCategories } from "@/lib/services/categories";
+import { createCategory, updateCategory, customCategoriesOf, listCategories } from "@/lib/services/categories";
 
 const stats = [
   {
@@ -190,6 +190,25 @@ export function ExpenseView({
     );
   }
 
+  async function updateOneCategory(draft: CategoryDraft) {
+      const { category } = await updateCategory({
+        id: draft.id ?? "",
+        name: draft.nombre,
+        description: draft.descripcion || null,
+        type: "expense",
+      });
+  
+      const updated = categoriaFromRecord(category);
+  
+      setCategorias((actuales) => 
+        actuales.map((categoria) => 
+          categoria.id === updated.id
+            ? { ...categoria, nombre: updated.nombre, descripcion: updated.descripcion }
+            : categoria
+        )
+      );
+    }
+
   function openForm() {
     setCategoryDialog({ mode: "crear" });
   }
@@ -220,7 +239,7 @@ export function ExpenseView({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => setCategoryDialog({ mode: "crear" })}
+            onClick={openForm}
             className="flex items-center gap-2 rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium transition-colors hover:bg-overlay-strong hover:text-foreground"
           >
             <Plus className="h-4 w-4" />
@@ -363,6 +382,7 @@ export function ExpenseView({
           mode={categoryDialog?.mode}
           categoria={categoryDialog?.categoria}
           onCreate={createNewCategory}
+          onEdit={updateOneCategory}
         />
       </div>
 

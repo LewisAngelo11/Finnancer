@@ -12,6 +12,7 @@ import {
   CircleDollarSign,
   CreditCard,
   Landmark,
+  Loader2,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -794,8 +795,17 @@ function AddAccountDialog({
                   disabled={saving}
                   className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {editing ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                  {saving ? "Guardando..." : editing ? "Guardar cambios" : "Agregar cuenta"}
+                  {saving ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Guardando...
+                    </>
+                  ) : (
+                    <>
+                      {editing ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                      {editing ? "Guardar cambios" : "Agregar cuenta"}
+                    </>
+                  )}
                 </button>
               </div>
             </form>

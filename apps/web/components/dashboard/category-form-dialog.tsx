@@ -1,12 +1,12 @@
 "use client";
 
-import { Pencil, Plus, X } from "lucide-react";
-import { SetStateAction, useEffect, useState, type SubmitEvent } from "react";
+import { Loader2, Pencil, Plus, X } from "lucide-react";
+import { useEffect, useState, type SubmitEvent } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 
 import { ApiError } from "@/lib/services/api";
-import { listCategories, type CategoryRecord } from "@/lib/services/categories";
+import { type CategoryRecord } from "@/lib/services/categories";
 
 const labelClasses =
   "mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground";
@@ -282,8 +282,17 @@ export function CategoryFormDialog({
                     disabled={saving}
                     className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {mode === "editar" ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                    {mode === "editar" ? "Guardar cambios" : "Crear categoría"}
+                    {saving ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Guardando...
+                      </>
+                    ) : (
+                      <>
+                        {mode === "editar" ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                        {mode === "editar" ? "Guardar cambios" : "Crear categoría"}
+                      </>
+                    )}
                   </button>
                 )}
               </div>

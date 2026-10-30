@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type SubmitEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Pencil, Plus, X } from "lucide-react";
+import { Loader2, Pencil, Plus, X } from "lucide-react";
 
 import { Select } from "@/components/ui/select";
 import { ApiError } from "@/lib/services/api";
@@ -381,8 +381,17 @@ export function ContactFormDialog({
                   disabled={saving}
                   className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  {editing ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                  {saving ? "Guardando..." : editing ? "Editar contacto" : "Agregar contacto"}
+                  {saving ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Guardando...
+                    </>
+                  ) : (
+                    <>
+                      {editing ? <Pencil className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                      {editing ? "Editar contacto" : "Agregar contacto"}
+                    </>
+                  )}
                 </button>
               </div>
             </form>

@@ -7,6 +7,7 @@ import {
   ArrowDownRight,
   ArrowLeftRight,
   ArrowUpRight,
+  ArrowRightLeftIcon,
   BadgeDollarSign,
   BadgePercent,
   BarChart3,
@@ -50,6 +51,7 @@ const navItems: NavItem[] = [
     children: [
       { label: "Ingresos", href: "/app/transacciones/ingresos", icon: ArrowUpRight },
       { label: "Gastos", href: "/app/transacciones/gastos", icon: ArrowDownRight },
+      { label: "Transferencias", href: "/app/transacciones/transferencias", icon: ArrowRightLeftIcon }
     ],
   },
   { label: "Facturación", icon: Receipt, href: "/app/facturacion" },

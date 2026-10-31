@@ -297,7 +297,8 @@ Panel
 
 Transacciones
 ├── Ingresos
-└── Gastos
+├── Gastos
+└── Transferencias
 
 Facturación
 

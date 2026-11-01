@@ -247,7 +247,7 @@ export function IncomeView({
             Ingresos
           </h1>
           <p className="mt-1 text-sm text-subtle">
-            Registra y da seguimiento a los ingresos de tu negocio.
+            Registra y da seguimiento a los ingresos de tu espacio.
           </p>
         </div>
 

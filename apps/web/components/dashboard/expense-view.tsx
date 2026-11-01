@@ -249,7 +249,7 @@ export function ExpenseView({
             Gastos
           </h1>
           <p className="mt-1 text-sm text-subtle">
-            Registra y da seguimiento a los gastos de tu negocio.
+            Registra y da seguimiento a los gastos de tu espacio.
           </p>
         </div>
 

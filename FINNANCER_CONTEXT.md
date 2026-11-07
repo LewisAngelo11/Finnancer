@@ -2,7 +2,7 @@
 
 > Este archivo proporciona contexto de producto, negocio, UX y arquitectura conceptual para agentes de IA que trabajen en el proyecto Finnancer.
 >
-> Última actualización: 13 de septiembre de 2026. Distinguir siempre entre contenido comercial, decisiones de producto y funcionalidades implementadas.
+> Última actualización: 7 de noviembre de 2026. Distinguir siempre entre contenido comercial, decisiones de producto y funcionalidades implementadas.
 >
 > **IMPORTANTE:** Antes de modificar, crear o eliminar funcionalidades, leer este archivo. No asumir que Finnancer funciona como un ERP tradicional, un software exclusivo para contadores o una aplicación genérica de finanzas.
 
@@ -88,12 +88,16 @@ El registro ocurre antes del componente y no forma parte del indicador visual de
 
 Después de elegir un plan, la UI solicita el nombre del primer espacio financiero y
 muestra el límite del plan seleccionado: 2 espacios para Emprendedor y 5 para
-Profesional. El onboarding crea conceptualmente un solo espacio; los restantes se
-podrán agregar desde la app. Si el usuario eligió “Ambas”, el último paso también le
-pregunta si quiere comenzar con un espacio personal o de negocio. Para los otros
-alcances, el tipo se deduce automáticamente. Por ahora este paso es únicamente
-visual: el nombre y el tipo no se persisten ni crean una organización o membresía
-en la base de datos.
+Profesional. El onboarding crea un solo espacio; los restantes se podrán agregar
+desde la app. Si el usuario eligió “Ambas”, el último paso también le pregunta si
+quiere comenzar con un espacio personal o de negocio. Para los otros alcances, el
+tipo se deduce automáticamente.
+
+Al finalizar, `POST /api/onboarding` llama al RPC
+`complete_onboarding_with_financial_space`, que en una sola transacción guarda
+`user_onboarding` y crea el primer espacio con membresía `owner` (moneda `MXN`).
+El nombre y el tipo sí se persisten. Los límites anunciados (2/5 espacios,
+invitados) todavía no se aplican en backend.
 
 El onboarding actual utiliza estas preguntas:
 
@@ -185,10 +189,9 @@ Se preparó la migración `supabase/migrations/20260912000100_create_user_onboar
 * No activa suscripciones ni concede permisos por el plan elegido.
 
 El usuario confirmó que las migraciones de onboarding y espacios financieros ya
-fueron aplicadas en Supabase. La migración posterior
-`20260929000100_complete_onboarding_with_financial_space.sql` debe aplicarse para
-habilitar la finalización atómica desde la interfaz. La configuración de KPI y las
-redirecciones para cuentas que ya completaron el onboarding se abordarán después.
+fueron aplicadas en Supabase. La finalización atómica desde la interfaz ya está
+habilitada. La configuración de KPI y las redirecciones para cuentas que ya
+completaron el onboarding se abordarán después.
 
 ---
 
@@ -247,8 +250,10 @@ descripciones para Emprendedor y Profesional.
 * Soporte prioritario.
 
 Los espacios financieros sustituyeron a “1 usuario” y “5 usuarios incluidos” en
-estas tarjetas. Su creación y sus límites todavía no están implementados. El texto
-actual de las tarjetas no lleva “Próximamente”; esto no demuestra disponibilidad.
+estas tarjetas. La creación del primer espacio en el onboarding sí está
+implementada; los límites de cantidad de espacios e invitados todavía no se
+aplican en backend. El texto actual de las tarjetas no lleva “Próximamente”;
+esto no demuestra que todo lo anunciado esté disponible.
 
 Las tarjetas también anuncian los límites de invitados indicados arriba. Las
 funcionalidades “Reporte de flujo de caja” de Emprendedor y “Declaraciones de
@@ -280,9 +285,24 @@ los roles fijos `owner`, `admin`, `member` y `viewer`.
 La migración también prepara el RPC transaccional `create_financial_space`, que
 crea el espacio y la membresía inicial `owner` para el usuario autenticado. El
 primer espacio se registra mediante `complete_onboarding_with_financial_space`, un
-RPC adicional que guarda también `user_onboarding` en la misma transacción. Las
-invitaciones, cambios de rol, suscripciones y aplicación real de límites siguen
-pendientes.
+RPC adicional que guarda también `user_onboarding` en la misma transacción.
+`GET/PATCH /api/financial-spaces/current` permite leer y editar el espacio actual
+(PATCH restringido al `owner`, con confirmación de contraseña). Por ahora el
+“espacio actual” se resuelve como la membresía más antigua del usuario.
+
+Las invitaciones, cambios de rol, suscripciones, creación de espacios adicionales
+desde la app y la aplicación real de límites siguen pendientes.
+
+Migraciones posteriores (octubre 2026) en el repositorio:
+
+* `20261013000100_create_financial_accounts.sql` — cuentas financieras.
+* `20261020000100_create_contacts.sql` y `20261021000100_allow_contact_updates.sql`
+  — contactos.
+* `20261024000100_create_categories.sql` — categorías de ingreso/gasto.
+
+Estas entidades ya tienen UI y API en la app. Confirmar en el entorno concreto si
+las migraciones de octubre ya están aplicadas en Supabase antes de asumir que
+existen en producción.
 
 ---
 
@@ -290,7 +310,7 @@ pendientes.
 
 El Sidebar principal de Finnancer debe representar **áreas funcionales del producto**, no cada acción individual.
 
-La estructura actual definida es:
+La estructura **visible actualmente** en el Sidebar es:
 
 ```text
 Panel
@@ -315,12 +335,6 @@ Contabilidad
 ├── Plan de cuentas
 └── Balanza de comprobación
 
-Impuestos
-├── Resumen fiscal
-├── IVA
-├── ISR
-└── Declaraciones
-
 Reportes
 
 ──────────────
@@ -328,11 +342,17 @@ Reportes
 Ajustes
 ```
 
-El apartado de Impuestos en el Sidebar y en la app se omitirá por ahora.
+**Impuestos** se retiró del Sidebar (queda comentado en el código) por alcance de
+la primera versión. No implementar nada relacionado con Impuestos hasta una
+decisión explícita de producto. La estructura conceptual antigua
+(Resumen fiscal, IVA, ISR, Declaraciones) se conserva solo como referencia
+histórica, no como backlog activo.
 
-Se mantendrá pero no debe implementarse nada relacionado a lo que engloba Impuestos.
-
-Apartado de Impuestos omitido por temas de complejidad para la primera versón de Finnancer
+Tener un enlace en el Sidebar no significa que su página o lógica estén
+implementadas. Hoy tienen implementación real (con distintos grados de
+persistencia): Panel base, Transacciones (UI), Mis Cuentas, Contactos y Ajustes
+del espacio. Facturación, Conciliación Bancaria, Contabilidad y Reportes siguen
+principalmente como navegación.
 
 ---
 
@@ -363,18 +383,88 @@ Transacciones agrupa los movimientos financieros principales:
 
 * Ingresos.
 * Gastos.
+* Transferencias.
 
-No crear botones principales independientes para Ingresos y Gastos en el Sidebar.
-
-La intención es mantenerlos conceptualmente juntos:
+No crear botones principales independientes para Ingresos, Gastos o Transferencias
+en el Sidebar. Deben permanecer agrupados:
 
 ```text
 Transacciones
 ├── Ingresos
-└── Gastos
+├── Gastos
+└── Transferencias
 ```
 
 **Transacciones** representa el movimiento financiero.
+
+## Estado actual (noviembre 2026)
+
+La UI de Ingresos, Gastos y Transferencias está avanzada: listas con datos de
+ejemplo, formularios, loaders y selectores conectados a datos reales de cuentas,
+contactos y categorías. **Todavía no hay tabla ni API de persistencia** para
+movimientos; los formularios hacen `preventDefault` y no guardan en Supabase.
+
+La siguiente etapa fundamental del producto es definir e implementar la migración
+y las reglas de negocio de transacciones en Supabase.
+
+## Distinción conceptual
+
+* **Ingreso** — dinero que entra al espacio (aumenta el saldo de una cuenta cuando
+  está cobrado).
+* **Gasto** — dinero que sale del espacio (disminuye el saldo de una cuenta cuando
+  está pagado).
+* **Transferencia** — movimiento de fondos **entre cuentas propias** del mismo
+  espacio. No es ingreso ni gasto; solo redistribuye saldo. El formulario lo
+  comunica explícitamente.
+
+Las transferencias **no usan** el catálogo de categorías (`income` / `expense`).
+
+## Campos y reglas visibles en los formularios (aún no persistidos)
+
+Comunes a ingresos y gastos:
+
+* Concepto, monto, fecha, hora, forma de pago, categoría, notas opcionales.
+* Formas de pago en UI: efectivo, transferencia bancaria, tarjeta de crédito,
+  tarjeta de débito, otro.
+* El mapa UI de “cuentas compatibles” por forma de pago todavía no está alineado
+  del todo con los tipos reales de `financial_accounts` (`bank`, `cash`,
+  `savings`, `other`); no inventar tipos de cuenta nuevos solo para cuadrar el
+  formulario.
+
+Ingresos:
+
+* Cliente requerido; se listan contactos cuyo `kind` no es solo `supplier`
+  (incluye `client` y `both`).
+* Categorías de tipo `income`.
+* Estado: `Cobrado` | `Pendiente`. La cuenta destino solo aplica cuando está
+  Cobrado.
+
+Gastos:
+
+* Proveedor opcional; se listan contactos cuyo `kind` no es solo `client`
+  (incluye `supplier` y `both`).
+* Categorías de tipo `expense`.
+* Estado: `Pagado` | `Pendiente`. La cuenta origen solo aplica cuando está Pagado.
+
+Transferencias:
+
+* Cuenta de origen y cuenta destino (distintas), monto, fecha, hora, referencia,
+  notas.
+* Estado: `Completada` | `Pendiente`.
+* Solo mueve saldo entre cuentas; no afecta totales de ingresos ni gastos.
+
+## Categorías (soporte de Ingresos/Gastos)
+
+Las categorías viven en `categories` y se gestionan desde el apartado de
+categorías dentro de Ingresos/Gastos (no son un ítem del Sidebar).
+
+* Tipo: `income` | `expense`. Se fija al crear y **no se puede cambiar**.
+* Globales: `financial_space_id` null, sembradas en la migración; el cliente no
+  puede crear ni editar globales.
+* Personalizadas: pertenecen a un espacio; el usuario puede crearlas y editar
+  nombre/descripción (API `GET/POST/PATCH /api/categories`).
+* Nombre único por tipo entre activas (globales o por espacio); descripción
+  opcional ≤ 280 caracteres; se archivan, no se borran.
 
 ---
 
@@ -426,7 +516,25 @@ Se decidió conservar “Cuentas” porque incluye efectivo y otras cuentas fina
 además de bancos. La conciliación compara movimientos bancarios con los registros
 de Finnancer. Emprendedor contempla las modalidades manual y asistida; Profesional
 añade la automática. El alcance operativo de cada modalidad sigue por definir.
-Tener un enlace en el Sidebar no significa que su página o lógica estén implementadas.
+
+## Estado actual — Mis Cuentas
+
+**Mis Cuentas** está implementado con UI, API y tabla `financial_accounts`:
+
+* Tipos: `bank`, `cash`, `savings`, `other`.
+* Moneda por ahora solo `MXN`.
+* Campos: nombre (1–80, único entre activas del espacio), institución opcional,
+  `opening_balance`, `opening_balance_date` (no futura), `last_four` solo en
+  `bank`/`savings`, `archived_at` (no hay delete; se archiva).
+* Efectivo: `opening_balance` ≥ 0. Otras cuentas pueden ir negativas (p. ej.
+  sobregiro).
+* Escritura restringida a roles `owner` / `admin` del espacio.
+* API: `GET/POST/PATCH /api/accounts`.
+* Detalle de cuenta: resumen y gráfico de evolución; el saldo actual todavía se
+  deriva del saldo de apertura (ingresos/gastos del periodo aún no impactan) y
+  la serie del gráfico es preview.
+
+**Conciliación Bancaria** sigue sin implementación operativa.
 
 ---
 
@@ -438,10 +546,26 @@ Conceptualmente incluye:
 
 * Clientes.
 * Proveedores.
+* Ambos (`both`).
 
-Por ahora, Clientes y Proveedores deben manejarse dentro de la sección Contactos mediante tabs, filtros u otra separación interna.
+Clientes y Proveedores se manejan dentro de Contactos mediante filtros u otra
+separación interna. No crear dos opciones principales del Sidebar para ellos.
 
-No crear necesariamente dos opciones principales del Sidebar para ellos.
+## Estado actual
+
+Contactos tiene UI (lista, alta, edición, detalle), API y tabla `contacts`:
+
+* `kind`: `client` | `supplier` | `both`.
+* `person_type`: `individual` | `organization` | null.
+* Campos: nombre (1–120), email, teléfono, RFC opcional (12 moral / 13 física,
+  mayúsculas), `status` (`active` | `inactive`; el alta siempre crea activo).
+* RFC único entre contactos activos del mismo espacio.
+* Razón social fiscal y régimen fiscal se posponen hasta facturación.
+* Escritura `owner` / `admin`. El PATCH actual no cambia `status`
+  (activar/inactivar pendiente).
+* API: `GET/POST/PATCH /api/contacts`.
+* El detalle muestra pestañas de resumen/movimientos/facturas con datos de
+  ejemplo mientras no existan transacciones ni facturas reales.
 
 ---
 
@@ -468,23 +592,17 @@ Tampoco asumir que el usuario necesariamente es contador.
 
 ---
 
-# 13. Impuestos (OMITIR)
+# 13. Impuestos (fuera de alcance de la primera versión)
 
-Impuestos agrupa las funciones fiscales.
+Impuestos se retiró del Sidebar por complejidad y alcance de la primera versión.
+No implementar Resumen fiscal, IVA, ISR ni Declaraciones hasta una decisión
+explícita de producto.
 
-Estructura conceptual:
+Si en el futuro regresa, debe permanecer separado de Contabilidad: contabilidad y
+fiscalidad están relacionadas, pero no son lo mismo.
 
-```text
-Impuestos
-├── Resumen fiscal
-├── IVA
-├── ISR
-└── Declaraciones
-```
-
-Esta sección debe mantenerse separada de Contabilidad.
-
-Contabilidad y fiscalidad están relacionadas, pero no son exactamente lo mismo.
+Las menciones comerciales a impuestos en planes o landing (si existen comentadas)
+no autorizan a construir el módulo.
 
 ---
 
@@ -660,6 +778,26 @@ propias de la aplicación pueden relacionarse con ese identificador sin duplicar
 contraseñas. El esquema `packages/database/prisma/schema.prisma` es un **borrador**,
 confirmado como provisional por el usuario; no es el modelo definitivo ni prueba
 que esas tablas existan en Supabase. No aplicarlo completo por iniciativa del agente.
+
+## Modelo de datos implementado en migraciones (referencia)
+
+| Dominio | Tabla / RPC principal | Estado en app |
+|---|---|---|
+| Onboarding | `user_onboarding`, RPC `complete_onboarding_with_financial_space` | Persistido |
+| Espacios | `financial_spaces`, `financial_space_memberships`, RPC `create_financial_space` | Persistido (primer espacio) |
+| Cuentas | `financial_accounts` | Persistido; saldo aún ≈ apertura |
+| Contactos | `contacts` | Persistido |
+| Categorías | `categories` (globales + personalizadas) | Persistido |
+| Transacciones | — | Solo UI; **pendiente de migración** |
+
+Cualquier migración nueva de ingresos, gastos o transferencias debe respetar:
+
+* Aislamiento por `financial_space_id` y RLS vía membresías.
+* Que una transferencia no sea ingreso ni gasto.
+* Que el saldo de cuenta se derive de apertura + movimientos, no de un campo
+  editable suelto.
+* No inventar asientos contables automáticos ni reglas fiscales mientras esos
+  módulos no estén definidos.
 
 ---
 

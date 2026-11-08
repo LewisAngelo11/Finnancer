@@ -31,17 +31,17 @@ import { ApiError } from "@/lib/services/api";
 const FORMAS_DE_PAGO = [
   { value: "cash", label: "Efectivo" },
   { value: "bank_transfer", label: "Transferencia bancaria" },
-  { value: "credit_card", label: "Tarjeta de crédito" },
   { value: "debit_card", label: "Tarjeta de débito" },
   { value: "other", label: "Otro" },
 ] as const;
 
+// Alineado a financial_account_type real: bank | cash | savings | other.
+// Tarjeta de crédito se pospone hasta validar demanda con usuarios.
 const CUENTAS_COMPATIBLES = {
   cash: ["cash"],
-  bank_transfer: ["bank"],
-  credit_card: ["credit_card"],
-  debit_card: ["bank", "digital_wallet"],
-  other: ["cash", "bank", "credit_card", "digital_wallet", "other"],
+  bank_transfer: ["bank", "savings"],
+  debit_card: ["bank"],
+  other: ["cash", "bank", "savings", "other"],
 } as const;
 
 type FormaPago = keyof typeof CUENTAS_COMPATIBLES;

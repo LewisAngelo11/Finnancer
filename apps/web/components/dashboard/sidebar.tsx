@@ -8,6 +8,8 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   ArrowRightLeftIcon,
+  CalendarClock,
+  HandCoins,
   BadgeDollarSign,
   BadgePercent,
   BarChart3,
@@ -53,6 +55,14 @@ const navItems: NavItem[] = [
       { label: "Gastos", href: "/app/transacciones/gastos", icon: ArrowDownRight },
       { label: "Transferencias", href: "/app/transacciones/transferencias", icon: ArrowRightLeftIcon }
     ],
+  },
+  {
+    label: "Compromisos",
+    icon: CalendarClock,
+    children: [
+      { label: "Por Cobrar", href: "/app/compromisos/por-cobrar", icon: HandCoins },
+      { label: "Por Pagar", href: "/app/compromisos/por-pagar", icon: Wallet }
+    ]
   },
   { label: "Facturación", icon: Receipt, href: "/app/facturacion" },
   {

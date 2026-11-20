@@ -219,6 +219,14 @@ for each row execute procedure public.set_financial_space_updated_at();
 
 alter table public.transactions enable row level security;
 
+-- Enums solo usables por authenticated (mismo patrón que cuentas/contactos/categorías).
+revoke all on type public.transaction_type from public, anon, authenticated;
+revoke all on type public.transaction_payment_method from public, anon, authenticated;
+revoke all on type public.transaction_status from public, anon, authenticated;
+grant usage on type public.transaction_type to authenticated;
+grant usage on type public.transaction_payment_method to authenticated;
+grant usage on type public.transaction_status to authenticated;
+
 -- Sin acceso anónimo ni borrado: las transacciones se conservan.
 revoke all on table public.transactions from public, anon, authenticated;
 
@@ -380,9 +388,12 @@ begin
 end;
 $$;
 
+-- SECURITY DEFINER: el trigger debe poder llamar asserts aunque authenticated
+-- no tenga EXECUTE (revocado a propósito para que no sean RPC).
 create function public.validate_transaction_row()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 begin
@@ -449,7 +460,8 @@ before update of status on public.transactions
 for each row
 execute function public.validate_transaction_status_transition();
 
--- Verificar que la transacción y la categoría sean del mismo tipo y no debe estar archivada
+-- Verificar que la transacción y la categoría sean del mismo tipo y no debe estar archivada.
+-- category_type y transaction_type son enums distintos; se comparan por texto.
 create function public.validate_transaction_category_type()
 returns trigger
 language plpgsql
@@ -461,7 +473,7 @@ begin
             select 1
             from public.categories c
             where c.id = new.category_id
-            and c.type = new.type
+            and c.type::text = new.type::text
             and c.archived_at is null
         ) then
             raise exception 'transactions_category_type_mismatch'
@@ -478,20 +490,20 @@ before insert or update of type, category_id on public.transactions
 for each row
 execute function public.validate_transaction_category_type();
 
-
--- Validar que el contacto sea del mismo tipo que la transacción y no debe estar archivado
+-- Contacto opcional: kind correcto + active. Transfer no admite contacto.
 create function public.validate_transaction_contact_type()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
 begin
-    -- Valida que en el caso de haber un contacto, si es transferencia, dar error
-    if new.contact_id is not null then
-        if new.type = 'transfer' then
-            raise exception 'transactions_contact_type_mismatch'
-                using errcode = '23514';
-        end if;
+    if new.contact_id is null then
+        return new;
+    end if;
+
+    if new.type = 'transfer' then
+        raise exception 'transactions_contact_type_mismatch'
+            using errcode = '23514';
     end if;
 
     case new.type
@@ -500,8 +512,8 @@ begin
                 select 1
                 from public.contacts c
                 where c.id = new.contact_id
-                and c.type in ('client', 'both')
-                and c.archived_at is null
+                and c.kind in ('client', 'both')
+                and c.status = 'active'
             ) then
                 raise exception 'transactions_contact_type_mismatch'
                     using errcode = '23514';
@@ -511,8 +523,8 @@ begin
                 select 1
                 from public.contacts c
                 where c.id = new.contact_id
-                and c.type in ('supplier', 'both')
-                and c.archived_at is null
+                and c.kind in ('supplier', 'both')
+                and c.status = 'active'
             ) then
                 raise exception 'transactions_contact_type_mismatch'
                     using errcode = '23514';
@@ -528,67 +540,321 @@ before insert or update of type, contact_id on public.transactions
 for each row
 execute function public.validate_transaction_contact_type();
 
--- Validar que la cuenta y el metodo de pago sean del mismo tipo y no debe estar archivada
+-- Forma de pago ↔ tipo de cuenta. Sin cuenta (pending) no valida compatibilidad.
+-- Ingreso usa to_account_id; gasto usa from_account_id.
 create function public.validate_payment_method_account()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+    v_account_id uuid;
 begin
-    if new.payment_method is not null then
-        case new.payment_method
-            when 'cash' then
-                if not exists (
-                    select 1
-                    from public.financial_accounts a
-                    where a.id in (new.from_account_id, new.to_account_id)
-                    and a.type = 'cash'
-                    and a.archived_at is null
-                ) then
-                    raise exception 'transactions_payment_method_account_mismatch'
-                        using errcode = '23514';
-                end if;
-            when 'bank_transfer' then
-                if not exists (
-                    select 1
-                    from public.financial_accounts a
-                    where a.id in (new.from_account_id, new.to_account_id)
-                    and a.type in ('bank', 'savings')
-                    and a.archived_at is null
-                ) then
-                    raise exception 'transactions_payment_method_account_mismatch'
-                        using errcode = '23514';
-                end if;
-            when 'debit_card' then
-                if not exists (
-                    select 1
-                    from public.financial_accounts a
-                    where a.id in (new.from_account_id, new.to_account_id)
-                    and a.type = 'bank'
-                    and a.archived_at is null
-                ) then
-                    raise exception 'transactions_payment_method_account_mismatch'
-                        using errcode = '23514';
-                end if;
-            when 'other' then
-                if not exists (
-                    select 1
-                    from public.financial_accounts a
-                    where a.id in (new.from_account_id, new.to_account_id)
-                    and a.type in ('cash', 'bank', 'savings', 'other')
-                    and a.archived_at is null
-                ) then
-                    raise exception 'transactions_payment_method_account_mismatch'
-                        using errcode = '23514';
-                end if;
-            else 
-                raise exception 'transactions_payment_method_invalid'
+    if new.payment_method is null then
+        return new;
+    end if;
+
+    if new.type = 'income' then
+        v_account_id := new.to_account_id;
+    elsif new.type = 'expense' then
+        v_account_id := new.from_account_id;
+    else
+        return new;
+    end if;
+
+    -- En pending la cuenta es opcional.
+    if v_account_id is null then
+        return new;
+    end if;
+
+    case new.payment_method
+        when 'cash' then
+            if not exists (
+                select 1
+                from public.financial_accounts a
+                where a.id = v_account_id
+                and a.type = 'cash'
+                and a.archived_at is null
+            ) then
+                raise exception 'transactions_payment_method_account_mismatch'
                     using errcode = '23514';
-        end case;
+            end if;
+        when 'bank_transfer' then
+            if not exists (
+                select 1
+                from public.financial_accounts a
+                where a.id = v_account_id
+                and a.type in ('bank', 'savings')
+                and a.archived_at is null
+            ) then
+                raise exception 'transactions_payment_method_account_mismatch'
+                    using errcode = '23514';
+            end if;
+        when 'debit_card' then
+            if not exists (
+                select 1
+                from public.financial_accounts a
+                where a.id = v_account_id
+                and a.type = 'bank'
+                and a.archived_at is null
+            ) then
+                raise exception 'transactions_payment_method_account_mismatch'
+                    using errcode = '23514';
+            end if;
+        when 'other' then
+            if not exists (
+                select 1
+                from public.financial_accounts a
+                where a.id = v_account_id
+                and a.type in ('cash', 'bank', 'savings', 'other')
+                and a.archived_at is null
+            ) then
+                raise exception 'transactions_payment_method_account_mismatch'
+                    using errcode = '23514';
+            end if;
+        else
+            raise exception 'transactions_payment_method_invalid'
+                using errcode = '23514';
+    end case;
+
+    return new;
+end;
+$$;
+
+create trigger validate_payment_method_account
+before insert or update of type, payment_method, from_account_id, to_account_id
+on public.transactions
+for each row
+execute function public.validate_payment_method_account();
+
+-- Validar que si la transacción impactó saldo, solo dejar editar campos blandos
+create function public.validate_transaction_settled_fields()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    if old.status in ('collected', 'paid', 'completed', 'cancelled') then
+        if (
+            new.amount,
+            new.from_account_id,
+            new.to_account_id,
+            new.payment_method,
+            new.occurred_at
+        ) is distinct from (
+            old.amount,
+            old.from_account_id,
+            old.to_account_id,
+            old.payment_method,
+            old.occurred_at
+        ) then
+            raise exception 'transactions_settled_fields_immutable'
+                using errcode = '23514';
+        end if;
     end if;
 
     return new;
 end;
 $$;
+
+create trigger validate_transaction_settled_fields
+before update of amount, from_account_id, to_account_id, payment_method, occurred_at
+on public.transactions
+for each row
+execute function public.validate_transaction_settled_fields();
+
+-- Helpers de saldo. p_exclude_transaction_id evita doble conteo de la fila actual.
+create function public.get_income_account_balance(
+    p_account_id uuid,
+    p_exclude_transaction_id uuid default null
+)
+returns numeric(14, 2)
+language plpgsql
+set search_path = ''
+as $$
+declare
+    v_balance numeric(14, 2);
+begin
+    select coalesce(sum(t.amount), 0)
+    into v_balance
+    from public.transactions t
+    where t.to_account_id = p_account_id
+    and t.type = 'income'
+    and t.status = 'collected'
+    and (
+        p_exclude_transaction_id is null
+        or t.id <> p_exclude_transaction_id
+    );
+
+    return v_balance;
+end;
+$$;
+
+create function public.get_expense_account_balance(
+    p_account_id uuid,
+    p_exclude_transaction_id uuid default null
+)
+returns numeric(14, 2)
+language plpgsql
+set search_path = ''
+as $$
+declare
+    v_balance numeric(14, 2);
+begin
+    select coalesce(sum(t.amount), 0)
+    into v_balance
+    from public.transactions t
+    where t.from_account_id = p_account_id
+    and t.type = 'expense'
+    and t.status = 'paid'
+    and (
+        p_exclude_transaction_id is null
+        or t.id <> p_exclude_transaction_id
+    );
+
+    return v_balance;
+end;
+$$;
+
+create function public.get_transfer_account_balance(
+    p_account_id uuid,
+    p_exclude_transaction_id uuid default null
+)
+returns table (
+    from_balance numeric(14, 2),
+    to_balance numeric(14, 2)
+)
+language plpgsql
+set search_path = ''
+as $$
+declare
+    v_from_balance numeric(14, 2);
+    v_to_balance numeric(14, 2);
+begin
+    select coalesce(sum(t.amount), 0)
+    into v_from_balance
+    from public.transactions t
+    where t.from_account_id = p_account_id
+    and t.type = 'transfer'
+    and t.status = 'completed'
+    and (
+        p_exclude_transaction_id is null
+        or t.id <> p_exclude_transaction_id
+    );
+
+    select coalesce(sum(t.amount), 0)
+    into v_to_balance
+    from public.transactions t
+    where t.to_account_id = p_account_id
+    and t.type = 'transfer'
+    and t.status = 'completed'
+    and (
+        p_exclude_transaction_id is null
+        or t.id <> p_exclude_transaction_id
+    );
+
+    return query
+    select
+        v_from_balance,
+        v_to_balance;
+end;
+$$;
+
+-- Cash no negativo solo al liquidar salidas (expense paid / transfer completed).
+-- SECURITY DEFINER: necesita ejecutar helpers de saldo revocados al cliente.
+create function public.validate_transaction_cash_non_negative()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+    v_opening_balance numeric(14, 2);
+    v_total_incomes numeric(14, 2);
+    v_total_expenses numeric(14, 2);
+    v_transfers_sent numeric(14, 2);
+    v_transfers_received numeric(14, 2);
+    v_balance numeric(14, 2);
+begin
+    -- pending/cancelled/collected no restan de cash aquí.
+    if not (
+        (new.type = 'expense' and new.status = 'paid')
+        or (new.type = 'transfer' and new.status = 'completed')
+    ) then
+        return new;
+    end if;
+
+    if new.from_account_id is null then
+        return new;
+    end if;
+
+    select a.opening_balance
+    into v_opening_balance
+    from public.financial_accounts a
+    where a.id = new.from_account_id
+    and a.type = 'cash';
+
+    -- No es cuenta cash (u origen inválido): no aplica la regla.
+    if v_opening_balance is null then
+        return new;
+    end if;
+
+    v_total_incomes := public.get_income_account_balance(
+        new.from_account_id,
+        new.id
+    );
+    v_total_expenses := public.get_expense_account_balance(
+        new.from_account_id,
+        new.id
+    );
+
+    select t.from_balance, t.to_balance
+    into v_transfers_sent, v_transfers_received
+    from public.get_transfer_account_balance(
+        new.from_account_id,
+        new.id
+    ) as t;
+
+    -- Saldo actual sin esta fila; debe alcanzar el monto a liquidar.
+    v_balance :=
+        v_opening_balance
+        + v_total_incomes
+        - v_total_expenses
+        - v_transfers_sent
+        + v_transfers_received;
+
+    if v_balance < new.amount then
+        raise exception 'transactions_cash_non_negative'
+            using errcode = '23514';
+    end if;
+
+    return new;
+end;
+$$;
+
+create trigger validate_transaction_cash_non_negative
+before insert or update
+on public.transactions
+for each row
+execute function public.validate_transaction_cash_non_negative();
+
+revoke all on function public.validate_transaction_status_transition()
+    from public, anon, authenticated;
+revoke all on function public.validate_transaction_category_type()
+    from public, anon, authenticated;
+revoke all on function public.validate_transaction_contact_type()
+    from public, anon, authenticated;
+revoke all on function public.validate_payment_method_account()
+    from public, anon, authenticated;
+revoke all on function public.validate_transaction_settled_fields()
+    from public, anon, authenticated;
+revoke all on function public.get_income_account_balance(uuid, uuid)
+    from public, anon, authenticated;
+revoke all on function public.get_expense_account_balance(uuid, uuid)
+    from public, anon, authenticated;
+revoke all on function public.get_transfer_account_balance(uuid, uuid)
+    from public, anon, authenticated;
+revoke all on function public.validate_transaction_cash_non_negative()
+    from public, anon, authenticated;
 
 commit;

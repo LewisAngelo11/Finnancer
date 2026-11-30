@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
+  BookmarkPlus,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -25,6 +26,7 @@ import { listContacts, type ContactRecord } from "@/lib/services/contacts";
 import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
 
 import { categoriaFromRecord, type Categoria } from "./category-form-dialog";
+import { TransactionScheduleSection } from "./transaction-schedule-section";
 import { categoriesOf, listCategories } from "@/lib/services/categories";
 import { ApiError } from "@/lib/services/api";
 
@@ -211,8 +213,15 @@ function CampoInput({
   );
 }
 
-export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
+export function IncomeForm({
+  onCancel,
+  onCreateFrequent,
+}: {
+  onCancel?: () => void;
+  onCreateFrequent?: () => void;
+}) {
   const [estado, setEstado] = useState<"Cobrado" | "Pendiente">("Cobrado");
+  const [programmed, setProgrammed] = useState(false);
   const [clients, setClients] = useState<ContactRecord[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [formaPago, setFormaPago] = useState<FormaPago>("cash");
@@ -229,6 +238,11 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
   // Campos adaptados con los datos traidos de la API
   const camposFormulario: Record<string, Campo> = {
     ...campos,
+
+    fecha: {
+      ...campos.fecha,
+      label: programmed ? "Próxima ejecución" : "Fecha",
+    },
 
     cliente: {
       ...campos.cliente,
@@ -291,7 +305,16 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
 
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <button
+        type="button"
+        onClick={onCancel}
+        className="inline-flex items-center gap-2 text-sm font-medium text-subtle transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Volver a ingresos
+      </button>
+
+      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium uppercase tracking-wider text-subtle">
             Transacciones
@@ -306,11 +329,11 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
 
         <button
           type="button"
-          onClick={onCancel}
+          onClick={onCreateFrequent}
           className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium text-subtle transition-colors hover:bg-overlay-strong hover:text-foreground sm:self-auto"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Volver a ingresos
+          <BookmarkPlus className="h-4 w-4" />
+          Agregar frecuente
         </button>
       </div>
 
@@ -400,6 +423,12 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
             </div>
           </div>
 
+          <TransactionScheduleSection
+            idPrefix="income"
+            programmed={programmed}
+            onProgrammedChange={setProgrammed}
+          />
+
           <div>
             <label htmlFor="income-notes" className={labelClasses}>
               Descripción / notas{" "}
@@ -430,7 +459,7 @@ export function IncomeForm({ onCancel }: { onCancel?: () => void }) {
             className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
           >
             <Check className="h-4 w-4" />
-            Registrar ingreso
+            {programmed ? "Programar ingreso" : "Registrar ingreso"}
           </button>
         </div>
       </form>

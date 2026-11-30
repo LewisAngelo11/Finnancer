@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowRightLeft,
+  BookmarkPlus,
   Check,
   CheckCircle2,
   Clock,
@@ -22,6 +23,7 @@ import {
   listFinancialAccounts,
   type FinancialAccount,
 } from "@/lib/services/accounts";
+import { TransactionScheduleSection } from "./transaction-schedule-section";
 
 const fieldClasses =
   "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4 transition-colors focus-within:border-primary/50";
@@ -40,11 +42,18 @@ function formatBalance(amount: number, currency: string) {
   }).format(amount);
 }
 
-export function TransferForm({ onCancel }: { onCancel?: () => void }) {
+export function TransferForm({
+  onCancel,
+  onCreateFrequent,
+}: {
+  onCancel?: () => void;
+  onCreateFrequent?: () => void;
+}) {
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [cuentaOrigenId, setCuentaOrigenId] = useState("");
   const [cuentaDestinoId, setCuentaDestinoId] = useState("");
   const [estado, setEstado] = useState<"Completada" | "Pendiente">("Completada");
+  const [programmed, setProgrammed] = useState(false);
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
@@ -113,7 +122,16 @@ export function TransferForm({ onCancel }: { onCancel?: () => void }) {
 
   return (
     <>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <button
+        type="button"
+        onClick={onCancel}
+        className="inline-flex items-center gap-2 text-sm font-medium text-subtle transition-colors hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Volver a transferencias
+      </button>
+
+      <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium uppercase tracking-wider text-subtle">
             Nuevo movimiento
@@ -129,11 +147,11 @@ export function TransferForm({ onCancel }: { onCancel?: () => void }) {
 
         <button
           type="button"
-          onClick={onCancel}
+          onClick={onCreateFrequent}
           className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium text-subtle transition-colors hover:bg-overlay-strong hover:text-foreground sm:self-auto"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Volver a transferencias
+          <BookmarkPlus className="h-4 w-4" />
+          Agregar frecuente
         </button>
       </div>
 
@@ -259,7 +277,8 @@ export function TransferForm({ onCancel }: { onCancel?: () => void }) {
           <div className="grid gap-5 sm:grid-cols-3">
             <div>
               <label htmlFor="transfer-date" className={labelClasses}>
-                Fecha <span className="text-primary">*</span>
+                {programmed ? "Próxima ejecución" : "Fecha"}{" "}
+                <span className="text-primary">*</span>
               </label>
               <DateInput id="transfer-date" required />
             </div>
@@ -334,6 +353,12 @@ export function TransferForm({ onCancel }: { onCancel?: () => void }) {
             </div>
           </div>
 
+          <TransactionScheduleSection
+            idPrefix="transfer"
+            programmed={programmed}
+            onProgrammedChange={setProgrammed}
+          />
+
           <div>
             <label htmlFor="transfer-notes" className={labelClasses}>
               Notas internas{" "}
@@ -378,7 +403,7 @@ export function TransferForm({ onCancel }: { onCancel?: () => void }) {
             className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
           >
             <Check className="h-4 w-4" />
-            Guardar transferencia
+            {programmed ? "Programar transferencia" : "Guardar transferencia"}
           </button>
         </div>
       </form>

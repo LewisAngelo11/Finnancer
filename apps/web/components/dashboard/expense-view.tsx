@@ -2,9 +2,7 @@
 
 import {
   ArrowDownRight,
-  CalendarDays,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -14,7 +12,9 @@ import {
   TrendingDown,
   Wallet,
 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Select } from "../ui/select";
+import { Skeleton } from "../ui/skeleton";
 import { useEffect, useState } from "react";
 import {
   CategoryFormDialog,
@@ -26,84 +26,42 @@ import {
 import { CategoriesTable } from "./categories-table";
 import { ApiError } from "@/lib/services/api";
 import { createCategory, updateCategory, customCategoriesOf, listCategories, categoriesOf } from "@/lib/services/categories";
+import { listTransactions, transactionOf, type TransactionRecord } from "@/lib/services/transactions";
+import { formatDateTime } from "@/lib/utils/format-date";
 
 const stats = [
   {
     label: "Gastos este mes",
-    value: "$12,940",
-    note: "-3.1% vs mes anterior",
+    value: "",
+    note: "",
     icon: TrendingDown,
   },
   {
     label: "Gastos este año",
-    value: "$96,780",
-    note: "+6.4% vs 2025",
+    value: "",
+    note: "",
     icon: ArrowDownRight,
   },
   {
     label: "Promedio mensual",
-    value: "$10,753",
-    note: "últimos 9 meses",
+    value: "",
+    note: "",
     icon: Wallet,
-  },
-];
-
-type Gasto = {
-  fecha: string;
-  concepto: string;
-  categoria: string;
-  cuenta: string;
-  estado: "Pagado" | "Pendiente";
-  monto: string;
-};
-
-const gastos: Gasto[] = [
-  {
-    fecha: "12 sep, 2026",
-    concepto: "Renta de oficina",
-    categoria: "Renta",
-    cuenta: "Banco principal",
-    estado: "Pagado",
-    monto: "-$8,500.00",
-  },
-  {
-    fecha: "10 sep, 2026",
-    concepto: "Suscripción de software",
-    categoria: "Software",
-    cuenta: "Tarjeta empresarial",
-    estado: "Pagado",
-    monto: "-$649.00",
-  },
-  {
-    fecha: "08 sep, 2026",
-    concepto: "Campaña en redes sociales",
-    categoria: "Marketing",
-    cuenta: "Tarjeta empresarial",
-    estado: "Pagado",
-    monto: "-$1,800.00",
-  },
-  {
-    fecha: "05 sep, 2026",
-    concepto: "Material de oficina",
-    categoria: "Suministros",
-    cuenta: "Efectivo",
-    estado: "Pagado",
-    monto: "-$735.00",
-  },
-  {
-    fecha: "15 sep, 2026",
-    concepto: "Servicio de internet",
-    categoria: "Servicios",
-    cuenta: "Sin asignar",
-    estado: "Pendiente",
-    monto: "-$1,256.00",
   },
 ];
 
 const CUENTAS = ["Banco principal", "Tarjeta empresarial", "Efectivo"];
 
-function EstadoBadge({ estado }: { estado: Gasto["estado"] }) {
-  const pagado = estado === "Pagado";
+const ESTADO_LABEL: Record<TransactionRecord["status"], string> = {
+  pending: "Pendiente",
+  paid: "Pagado",
+  collected: "Cobrado",
+  completed: "Completada",
+  cancelled: "Cancelado",
+};
+
+function EstadoBadge({ estado }: { estado: TransactionRecord["status"] }) {
+  const pagado = estado === "paid";
   const Icon = pagado ? CheckCircle2 : Clock;
 
   return (
@@ -115,8 +73,67 @@ function EstadoBadge({ estado }: { estado: Gasto["estado"] }) {
       }`}
     >
       <Icon className="h-3 w-3" />
-      {estado}
+      {ESTADO_LABEL[estado]}
     </span>
+  );
+}
+
+function EmptyExpenses({ onAdd }: { onAdd: () => void }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <ArrowDownRight className="h-6 w-6" />
+      </span>
+      <h3 className="mt-5 font-display text-xl font-semibold">No tienes gastos registrados</h3>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-subtle">
+        Agrega tu primer gasto para comenzar a tener registro de tus salidas.
+      </p>
+      <button
+        type="button"
+        onClick={onAdd}
+        className="btn-glow mt-6 inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover"
+      >
+        <Plus className="h-4 w-4" />
+        Nuevo gasto
+      </button>
+    </div>
+  );
+}
+
+function ExpensesTableSkeleton() {
+  return (
+    <>
+      {Array.from({ length: 5 }, (_, index) => (
+        <tr key={index}>
+          <td className="px-5 py-3.5">
+            <Skeleton width={132} height={14} />
+          </td>
+          <td className="px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <Skeleton width={36} height={36} radius={12} />
+              <Skeleton width={148} height={14} />
+            </div>
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={96} height={14} />
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={112} height={14} />
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={84} height={24} radius={999} />
+          </td>
+          <td className="px-5 py-3.5">
+            <div className="flex justify-end">
+              <Skeleton width={72} height={14} />
+            </div>
+          </td>
+          <td className="px-3 py-3.5">
+            <Skeleton width={32} height={32} radius={8} />
+          </td>
+        </tr>
+      ))}
+    </>
   );
 }
 
@@ -146,8 +163,12 @@ export function ExpenseView({
 }) {
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [customCategories, setCustomCategories] = useState<Categoria[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
+  const [loadingTransactions, setLoadingTransactions] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const reduceMotion = useReducedMotion();
+  const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
   const [categoryDialog, setCategoryDialog] = useState<{
     mode: CategoryDialogMode;
     categoria?: Categoria;
@@ -192,7 +213,31 @@ export function ExpenseView({
     };
   }, []);
 
-  
+  useEffect(() => {
+    let active = true;
+
+    const getTransactions = async () => {
+      setLoadingTransactions(true);
+
+      try {
+        const records = await listTransactions();
+        if (!active) return;
+        setTransactions(transactionOf(records, "expense"));
+      } catch (error) {
+        if (!active) return;
+        console.error("Error fetching transactions:", error);
+      } finally {
+        if (active) setLoadingTransactions(false);
+      }
+    };
+
+    getTransactions();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   async function createNewCategory(draft: CategoryDraft) {
     const { category } = await createCategory({
       name: draft.nombre,
@@ -237,6 +282,9 @@ export function ExpenseView({
   function openViewer(categoria: Categoria) {
     setCategoryDialog({ mode: "ver", categoria });
   }
+
+  const gastoMensual = transactions.reduce((acc, expense) => acc + expense.amount, 0);
+  stats[0].value = `$${gastoMensual.toLocaleString("es-MX")}`;
 
   return (
     <>
@@ -283,21 +331,73 @@ export function ExpenseView({
               <stat.icon className="h-4 w-4 text-primary" />
               {stat.label}
             </p>
-            <p className="mt-2 font-display text-2xl font-bold tracking-tight">
-              {stat.value}
-            </p>
-            <p className="mt-1 text-xs font-medium text-subtle">{stat.note}</p>
+            <AnimatePresence mode="wait" initial={false}>
+              {loadingTransactions ? (
+                <motion.div
+                  key="stat-skeleton"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={fade}
+                  className="mt-2 space-y-2"
+                >
+                  <Skeleton width={128} height={28} radius={8} />
+                  <Skeleton width={88} height={12} radius={6} />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="stat-value"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={fade}
+                >
+                  <p className="mt-2 font-display text-2xl font-bold tracking-tight">
+                    {stat.value === "" ? "$0" : stat.value} MXN
+                  </p>
+                  <p className="mt-1 text-xs font-medium text-subtle">
+                    {stat.note === "" ? "Sin registro" : stat.note}
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         ))}
       </div>
 
-      <div className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
+      <div
+        className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
+        aria-busy={loadingTransactions}
+      >
+        <AnimatePresence mode="wait" initial={false}>
+        {!loadingTransactions && transactions.length === 0 ? (
+          <motion.div
+            key="empty"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+          >
+            <EmptyExpenses onAdd={onNewExpense ?? (() => {})} />
+          </motion.div>
+        ) : (
+          <motion.div
+            key={loadingTransactions ? "loading" : "ready"}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+          >
+          {loadingTransactions ? (
+            <span className="sr-only">Cargando gastos</span>
+          ) : null}
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
             <Search className="h-4 w-4 text-faint" />
             <input
               placeholder="Buscar por concepto…"
-              className="w-full bg-transparent outline-none placeholder:text-faint"
+              disabled={loadingTransactions}
+              className="w-full bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
@@ -310,65 +410,73 @@ export function ExpenseView({
           <table className="w-full min-w-0 text-left text-sm">
             <thead>
               <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">
-                <th className="px-5 py-3 font-medium">Fecha</th>
                 <th className="px-5 py-3 font-medium">Concepto</th>
                 <th className="px-5 py-3 font-medium">Categoría</th>
                 <th className="px-5 py-3 font-medium">Cuenta</th>
                 <th className="px-5 py-3 font-medium">Estado</th>
                 <th className="px-5 py-3 text-right font-medium">Monto</th>
+                <th className="px-5 py-3 font-medium">Fecha y hora</th>
                 <th className="px-3 py-3 font-medium">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {gastos.map((gasto) => (
+              {loadingTransactions ? (
+                <ExpensesTableSkeleton />
+              ) : (
+                transactions.map((transaction) => (
                 <tr
-                  key={gasto.concepto}
+                  key={transaction.id}
                   className="transition-colors hover:bg-overlay-soft"
                 >
-                  <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                    {gasto.fecha}
-                  </td>
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                         <ArrowDownRight className="h-4 w-4" />
                       </span>
                       <span className="whitespace-nowrap font-medium text-foreground">
-                        {gasto.concepto}
+                        {transaction.concept}
                       </span>
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                    {gasto.categoria}
+                    {transaction.category?.name}
                   </td>
                   <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                    {gasto.cuenta}
+                    {transaction.from_account?.name}
                   </td>
                   <td className="whitespace-nowrap px-5 py-3.5">
-                    <EstadoBadge estado={gasto.estado} />
+                    <EstadoBadge estado={transaction.status} />
                   </td>
                   <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-foreground">
-                    {gasto.monto}
+                    ${transaction.amount}
                   </td>
                   <td className="px-3 py-3.5">
+                  <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                    {formatDateTime(transaction.occurred_at)}
+                  </td>
                     <button
                       type="button"
-                      aria-label={`Acciones de ${gasto.concepto}`}
+                      aria-label={`Acciones de ${transaction.concept}`}
                       className="grid h-8 w-8 place-items-center rounded-lg text-faint transition-colors hover:bg-overlay hover:text-foreground"
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </button>
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
 
         <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted-foreground">
-            Mostrando 1–5 de 5 gastos
-          </p>
+          {loadingTransactions ? (
+            <Skeleton width={148} height={12} radius={6} />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Mostrando 1–{transactions.length} de {transactions.length} gastos
+            </p>
+          )}
           <div className="flex items-center gap-1">
             <button
               type="button"
@@ -391,6 +499,10 @@ export function ExpenseView({
             </button>
           </div>
         </div>
+
+          </motion.div>
+        )}
+        </AnimatePresence>
 
         <CategoryFormDialog
           tipoCategoria="Gasto"

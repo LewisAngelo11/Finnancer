@@ -12,80 +12,45 @@ import {
     Search,
 } from "lucide-react";
 
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useEffect, useState } from "react";
+
 import { Select } from "../ui/select";
+import { Skeleton } from "../ui/skeleton";
+import { listTransactions, transactionOf, type TransactionRecord } from "@/lib/services/transactions";
+import { formatDateTime } from "@/lib/utils/format-date";
 
 const stats = [
     {
         label: "Total movilizado este mes",
-        value: "$198,400",
-        note: "Entre cuentas propias",
+        value: "",
+        note: "",
         icon: ArrowRightLeft,
+        money: true,
     },
     {
         label: "Transferencias completadas",
-        value: "3",
-        note: "Confirmadas este mes",
+        value: "",
+        note: "",
         icon: CheckCircle2,
+        money: false,
     },
     {
         label: "Por confirmar",
-        value: "2",
-        note: "Requieren seguimiento",
+        value: "",
+        note: "",
         icon: Clock,
+        money: false,
     },
 ];
 
-type Transferencia = {
-    fecha: string;
-    concepto: string;
-    cuentaOrigen: string;
-    cuentaDestino: string;
-    estado: "Completado" | "Pendiente";
-    monto: string;
+const ESTADO_LABEL: Record<TransactionRecord["status"], string> = {
+    pending: "Pendiente",
+    paid: "Pagado",
+    collected: "Cobrado",
+    completed: "Completada",
+    cancelled: "Cancelada",
 };
-
-const transferencias: Transferencia[] = [
-    {
-        fecha: "10 sep, 2026",
-        concepto: "Traspaso a cuenta operativa",
-        cuentaOrigen: "Banco principal",
-        cuentaDestino: "Cuenta operativa",
-        estado: "Completado",
-        monto: "$5,400.00",
-    },
-    {
-        fecha: "08 sep, 2026",
-        concepto: "Reposición de caja chica",
-        cuentaOrigen: "Banco principal",
-        cuentaDestino: "Caja chica",
-        estado: "Completado",
-        monto: "$2,800.00",
-    },
-    {
-        fecha: "05 sep, 2026",
-        concepto: "Pago de tarjeta empresarial",
-        cuentaOrigen: "Banco principal",
-        cuentaDestino: "Tarjeta empresarial",
-        estado: "Completado",
-        monto: "$1,250.00",
-    },
-    {
-        fecha: "02 sep, 2026",
-        concepto: "Reserva para impuestos",
-        cuentaOrigen: "Banco principal",
-        cuentaDestino: "Cuenta de impuestos",
-        estado: "Completado",
-        monto: "$50,000.00",
-    },
-    {
-        fecha: "28 ago, 2026",
-        concepto: "Fondeo de nómina",
-        cuentaOrigen: "Banco principal",
-        cuentaDestino: "Cuenta de nómina",
-        estado: "Pendiente",
-        monto: "$90,000.00",
-    },
-];
 
 const CUENTAS = [
     "Banco principal",
@@ -96,8 +61,8 @@ const CUENTAS = [
     "Cuenta de nómina",
 ];
 
-function EstadoBadge({ estado }: { estado: Transferencia["estado"] }) {
-    const completado = estado === "Completado";
+function EstadoBadge({ estado }: { estado: TransactionRecord["status"] }) {
+    const completado = estado === "completed";
     const Icon = completado ? CheckCircle2 : Clock;
     return (
         <span
@@ -108,7 +73,7 @@ function EstadoBadge({ estado }: { estado: Transferencia["estado"] }) {
             }`}
         >
             <Icon className="h-3 w-3" />
-            {estado}
+            {ESTADO_LABEL[estado]}
         </span>
     );
 }
@@ -153,11 +118,102 @@ function FilterSelect({
     );
 }
 
+function EmptyTransfers({ onAdd }: { onAdd: () => void }) {
+    return (
+        <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+                <ArrowRightLeft className="h-6 w-6" />
+            </span>
+            <h3 className="mt-5 font-display text-xl font-semibold">No tienes transferencias registradas</h3>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-subtle">
+                Registra un movimiento entre tus cuentas para verlo aquí.
+            </p>
+            <button
+                type="button"
+                onClick={onAdd}
+                className="btn-glow mt-6 inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover"
+            >
+                <Plus className="h-4 w-4" />
+                Nueva transferencia
+            </button>
+        </div>
+    );
+}
+
+function TransfersTableSkeleton() {
+    return (
+        <>
+            {Array.from({ length: 5 }, (_, index) => (
+                <tr key={index}>
+                    <td className="px-5 py-3.5">
+                        <Skeleton width={132} height={14} />
+                    </td>
+                    <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                            <Skeleton width={36} height={36} radius={12} />
+                            <Skeleton width={160} height={14} />
+                        </div>
+                    </td>
+                    <td className="px-5 py-3.5">
+                        <Skeleton width={220} height={14} />
+                    </td>
+                    <td className="px-5 py-3.5">
+                        <Skeleton width={96} height={24} radius={999} />
+                    </td>
+                    <td className="px-5 py-3.5">
+                        <div className="flex justify-end">
+                            <Skeleton width={72} height={14} />
+                        </div>
+                    </td>
+                    <td className="px-3 py-3.5">
+                        <Skeleton width={32} height={32} radius={8} />
+                    </td>
+                </tr>
+            ))}
+        </>
+    );
+}
+
 export function TransferView({
     onNewTransfer,
 }: {
     onNewTransfer?: () => void;
 }) {
+    const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+    const [loadingTransactions, setLoadingTransactions] = useState(true);
+    const reduceMotion = useReducedMotion();
+    const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
+
+    useEffect(() => {
+        let active = true;
+
+        const getTransactions = async () => {
+            setLoadingTransactions(true);
+
+            try {
+                const records = await listTransactions();
+                if (!active) return;
+                setTransactions(transactionOf(records, "transfer"));
+            } catch (error) {
+                if (!active) return;
+                console.error("Error fetching transactions:", error);
+            } finally {
+                if (active) setLoadingTransactions(false);
+            }
+        };
+
+        getTransactions();
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
+    const totalMovilizado = transactions.reduce((acc, transfer) => acc + transfer.amount, 0);
+    stats[0].value = `$${totalMovilizado.toLocaleString("es-MX")}`;
+    stats[1].value = String(transactions.filter((transfer) => transfer.status === "completed").length);
+    stats[2].value = String(transactions.filter((transfer) => transfer.status === "pending").length);
+
     return (
         <>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -195,21 +251,77 @@ export function TransferView({
                             <stat.icon className="h-4 w-4 text-primary" />
                             {stat.label}
                         </p>
-                        <p className="mt-2 font-display text-2xl font-bold tracking-tight">
-                            {stat.value}
-                        </p>
-                        <p className="mt-1 text-xs font-medium text-subtle">{stat.note}</p>
+                        <AnimatePresence mode="wait" initial={false}>
+                            {loadingTransactions ? (
+                                <motion.div
+                                    key="stat-skeleton"
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    transition={fade}
+                                    className="mt-2 space-y-2"
+                                >
+                                    <Skeleton width={128} height={28} radius={8} />
+                                    <Skeleton width={88} height={12} radius={6} />
+                                </motion.div>
+                            ) : (
+                                <motion.div
+                                    key="stat-value"
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    transition={fade}
+                                >
+                                    <p className="mt-2 font-display text-2xl font-bold tracking-tight">
+                                        {stat.money
+                                            ? `${stat.value === "" ? "$0" : stat.value} MXN`
+                                            : stat.value === ""
+                                                ? "0"
+                                                : stat.value}
+                                    </p>
+                                    <p className="mt-1 text-xs font-medium text-subtle">
+                                        {stat.note === "" ? "Sin registro" : stat.note}
+                                    </p>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
                     </div>
                 ))}
             </div>
 
-            <div className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
+            <div
+                className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
+                aria-busy={loadingTransactions}
+            >
+                <AnimatePresence mode="wait" initial={false}>
+                {!loadingTransactions && transactions.length === 0 ? (
+                    <motion.div
+                        key="empty"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={fade}
+                    >
+                        <EmptyTransfers onAdd={onNewTransfer ?? (() => {})} />
+                    </motion.div>
+                ) : (
+                    <motion.div
+                        key={loadingTransactions ? "loading" : "ready"}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={fade}
+                    >
+                    {loadingTransactions ? (
+                        <span className="sr-only">Cargando transferencias</span>
+                    ) : null}
                 <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                     <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
                         <Search className="h-4 w-4 text-faint" />
                         <input
                             placeholder="Buscar por concepto…"
-                            className="w-full bg-transparent outline-none placeholder:text-faint"
+                            disabled={loadingTransactions}
+                            className="w-full bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
                         />
                     </label>
                     <div className="flex flex-wrap items-center gap-2">
@@ -221,37 +333,37 @@ export function TransferView({
                     <table className="w-full min-w-180 text-left text-sm">
                         <thead>
                             <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">
-                                <th className="px-5 py-3 font-medium">Fecha</th>
                                 <th className="px-5 py-3 font-medium">Concepto</th>
                                 <th className="px-5 py-3 font-medium">Movimiento</th>
                                 <th className="px-5 py-3 font-medium">Estado</th>
                                 <th className="px-5 py-3 text-right font-medium">Monto</th>
+                                <th className="px-5 py-3 font-medium">Fecha y hora</th>
                                 <th className="w-12 px-3 py-3">Acciones</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-border">
-                            {transferencias.map((transferencia) => (
+                            {loadingTransactions ? (
+                                <TransfersTableSkeleton />
+                            ) : (
+                                transactions.map((transaction) => (
                                 <tr
-                                    key={transferencia.concepto}
+                                    key={transaction.id}
                                     className="transition-colors hover:bg-overlay-soft"
                                 >
-                                    <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                                        {transferencia.fecha}
-                                    </td>
                                     <td className="px-5 py-3.5">
                                         <div className="flex items-center gap-3">
                                             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                                                 <ArrowRightLeft className="h-4 w-4" />
                                             </span>
                                             <span className="font-medium text-foreground">
-                                                {transferencia.concepto}
+                                                {transaction.concept}
                                             </span>
                                         </div>
                                     </td>
                                     <td className="px-5 py-3.5">
                                         <div className="inline-flex min-w-0 items-center gap-2">
                                             <CuentaCell
-                                                nombre={transferencia.cuentaOrigen}
+                                                nombre={transaction.from_account?.name ?? "Sin cuenta"}
                                                 variant="origen"
                                             />
                                             <ArrowRight
@@ -259,36 +371,44 @@ export function TransferView({
                                                 aria-hidden
                                             />
                                             <CuentaCell
-                                                nombre={transferencia.cuentaDestino}
+                                                nombre={transaction.to_account?.name ?? "Sin cuenta"}
                                                 variant="destino"
                                             />
                                         </div>
                                     </td>
                                     <td className="whitespace-nowrap px-5 py-3.5">
-                                        <EstadoBadge estado={transferencia.estado} />
+                                        <EstadoBadge estado={transaction.status} />
                                     </td>
                                     <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold tabular-nums">
-                                        {transferencia.monto}
+                                        {transaction.amount}
+                                    </td>
+                                    <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                                        {formatDateTime(transaction.occurred_at)}
                                     </td>
                                     <td className="px-3 py-3.5">
                                         <button
                                             type="button"
-                                            aria-label={`Acciones de ${transferencia.concepto}`}
+                                            aria-label={`Acciones de ${transaction.concept}`}
                                             className="grid h-8 w-8 place-items-center rounded-lg text-faint transition-colors hover:bg-overlay hover:text-foreground"
                                         >
                                             <MoreHorizontal className="h-4 w-4" />
                                         </button>
                                     </td>
                                 </tr>
-                            ))}
+                                ))
+                            )}
                         </tbody>
                     </table>
                 </div>
 
                 <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-xs text-muted-foreground">
-                        Mostrando 1–5 de 5 transferencias
-                    </p>
+                    {loadingTransactions ? (
+                        <Skeleton width={180} height={12} radius={6} />
+                    ) : (
+                        <p className="text-xs text-muted-foreground">
+                            Mostrando 1–{transactions.length} de {transactions.length} transferencias
+                        </p>
+                    )}
                     <div className="flex items-center gap-1">
                         <button
                             type="button"
@@ -311,6 +431,9 @@ export function TransferView({
                         </button>
                     </div>
                 </div>
+                    </motion.div>
+                )}
+                </AnimatePresence>
             </div>
         </>
     );

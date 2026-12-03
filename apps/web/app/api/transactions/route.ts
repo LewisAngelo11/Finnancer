@@ -314,7 +314,13 @@ export async function GET() {
 
     const { data: transactions, error: transactionsError } = await supabase
         .from("transactions")
-        .select(transactionsColumns)
+        .select(`
+            ${transactionsColumns},
+            category:categories(id, name),
+            contact:contacts(id, name),
+            from_account:financial_accounts!from_account_id(id, name),
+            to_account:financial_accounts!to_account_id(id, name)
+        `)
         .eq("financial_space_id", financialSpaceId)
         .order("occurred_at", { ascending: false });
 

@@ -1,9 +1,19 @@
 "use client";
 
-import { ArrowLeftRight, ArrowRight, LogIn, Wallet } from "lucide-react";
+import { ArrowRight } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { DashboardMockup } from "./dashboard-mockup";
+import { HeroDashboard } from "./hero-dashboard";
+import { HeroLeaves } from "./hero-leaves";
+import { HeroNav } from "./navbar";
 import { type ModalOrigin } from "./auth-modal-shell";
+
+const ease = [0.22, 1, 0.36, 1] as const;
+
+const primaryCta =
+  "group inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-black transition-colors hover:bg-neutral-200 sm:w-auto";
+const secondaryCta =
+  "inline-flex h-10 w-full items-center justify-center rounded-lg border border-white/15 px-5 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-white/5 sm:w-auto";
 
 export function Hero({
   onLogin,
@@ -12,86 +22,77 @@ export function Hero({
   onLogin: (origin: ModalOrigin) => void;
   hasSession: boolean;
 }) {
-  return (
-    <section className="relative overflow-hidden pt-32 sm:pt-40">
-      <div className="bg-grid-dark pointer-events-none absolute inset-0 mask-[radial-gradient(ellipse_70%_60%_at_50%_0%,black,transparent)]" />
+  const reduceMotion = useReducedMotion();
 
-      <div className="relative mx-auto w-[min(1120px,calc(100%-2rem))]">
-        <div className="flex flex-col items-center text-center">
-          <span className="animate-fade-up mb-6 inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-sm font-medium text-white">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-            </span>
-            Finanzas personales y de negocio
-          </span>
-          <h1 className="animate-fade-up delay-100 max-w-3xl font-display text-4xl font-bold leading-[1.05] tracking-tight text-white sm:text-6xl lg:text-7xl">
-            Tus finanzas,{" "}
-            <span className="text-gradient">en un solo lugar</span>.
+  return (
+    <section className="relative flex min-h-svh flex-col overflow-hidden bg-[#0a0a0a] pb-20">
+      <img
+        src="/hero-landscape.jpg"
+        alt=""
+        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_90%_80%_at_50%_40%,rgb(0_0_0/0.76)_0%,rgb(0_0_0/0.9)_52%,black_100%)]"
+      />
+      <HeroLeaves />
+      <HeroNav hasSession={hasSession} />
+      <div className="relative z-10 mx-auto grid w-[min(1120px,calc(100%-4rem))] flex-1 content-center items-center gap-10 py-12 lg:grid-cols-[minmax(0,22rem)_minmax(0,42rem)] lg:justify-center lg:gap-14">
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, x: -64 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.85, delay: 0.08, ease }}
+        >
+          <h1 className="font-display text-4xl font-bold leading-[1.05] tracking-[-0.03em] text-white sm:text-5xl">
+            Tus finanzas,
+            <span className="block text-neutral-500">en un solo lugar.</span>
           </h1>
-          <p className="animate-fade-up delay-200 mt-6 max-w-xl text-lg text-neutral-400">
+
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-neutral-400 sm:text-base">
             Organiza tus ingresos, gastos y cuentas, y lleva la contabilidad de tu
             negocio con una experiencia clara y fácil de entender.
           </p>
-          <div className="animate-fade-up delay-300 mt-9 flex w-full flex-col items-center justify-center gap-3 sm:w-auto sm:flex-row">
+
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             {hasSession ? (
-              <Link
-                href="/app"
-                className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-black sm:w-auto"
-              >
+              <Link href="/app" className={primaryCta}>
                 Ir al panel
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
             ) : (
               <>
-                <a
-                  href="#precios"
-                  className="btn-glow group inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-7 py-3.5 font-semibold text-black sm:w-auto"
-                >
+                <a href="#precios" className={primaryCta}>
                   Comenzar gratis
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                 </a>
                 <button
                   type="button"
-                  onClick={(event) => onLogin(event.currentTarget.getBoundingClientRect())}
-                  className="group inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/20 px-7 py-3.5 font-medium text-white transition-colors hover:bg-white/10 sm:w-auto"
+                  onClick={(event) =>
+                    onLogin(event.currentTarget.getBoundingClientRect())
+                  }
+                  className={secondaryCta}
                 >
-                  <span className="grid h-6 w-6 place-items-center rounded-full bg-white/10 transition-transform group-hover:scale-110">
-                    <LogIn className="h-3 w-3" />
-                  </span>
                   Iniciar sesión
                 </button>
               </>
             )}
           </div>
-        </div>
 
-        <div className="relative mx-auto mt-14 max-w-4xl sm:mt-20">
-          <div className="pointer-events-none absolute -inset-x-8 -top-8 h-40 bg-linear-to-b from-black to-transparent" />
-          <div className="animate-fade-up delay-500 relative">
-            <DashboardMockup />
-          </div>
+          {!hasSession && (
+            <p className="mt-6 font-mono text-xs text-neutral-600">
+              Plan Emprendedor gratuito · 14 días de prueba en Profesional
+            </p>
+          )}
+        </motion.div>
 
-          <div className="animate-float-slow glass-card absolute -left-4 bottom-16 hidden items-center gap-3 rounded-2xl px-4 py-3 shadow-xl md:flex lg:-left-16">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white">
-              <ArrowLeftRight className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-foreground">Ingresos y gastos</p>
-              <p className="text-xs text-muted-foreground">Tu dinero organizado</p>
-            </div>
-          </div>
-
-          <div className="animate-float-slow glass-card absolute -right-4 -top-10 hidden items-center gap-3 rounded-2xl px-4 py-3 shadow-xl md:flex lg:-right-16">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/15 text-primary">
-              <Wallet className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-sm font-semibold text-foreground">Tus cuentas</p>
-              <p className="text-xs text-muted-foreground">Una visión más clara</p>
-            </div>
-          </div>
-        </div>
+        <motion.div
+          initial={reduceMotion ? false : { opacity: 0, x: "22%" }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 1.05, delay: 0.8, ease }}
+          className="min-w-0"
+        >
+          <HeroDashboard />
+        </motion.div>
       </div>
     </section>
   );

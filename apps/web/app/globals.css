@@ -180,6 +180,316 @@ body {
   }
 }
 
+@keyframes hero-leaf-travel-a {
+  0% {
+    transform: translate3d(-14vw, 16vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(108vw, 44vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-leaf-travel-b {
+  0% {
+    transform: translate3d(-18vw, 64vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(110vw, 20vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-leaf-travel-c {
+  0% {
+    transform: translate3d(-12vw, 4vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(106vw, 62vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-leaf-flutter-a {
+  0%,
+  100% {
+    transform: rotate(-36deg);
+  }
+  50% {
+    transform: rotate(28deg) translateY(12px);
+  }
+}
+
+@keyframes hero-leaf-flutter-b {
+  0%,
+  100% {
+    transform: rotate(24deg);
+  }
+  50% {
+    transform: rotate(-32deg) translateY(-10px);
+  }
+}
+
+@keyframes hero-leaf-flutter-c {
+  0%,
+  100% {
+    transform: rotate(-18deg);
+  }
+  50% {
+    transform: rotate(42deg) translateY(8px);
+  }
+}
+
+@keyframes hero-leaf-travel-d {
+  0% {
+    transform: translate3d(-10vw, 3vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(108vw, 11vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-leaf-travel-e {
+  0% {
+    transform: translate3d(108vw, 9vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-12vw, 2vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-leaf-flutter-d {
+  0%,
+  100% {
+    transform: rotate(16deg);
+  }
+  50% {
+    transform: rotate(-24deg) translateY(6px);
+  }
+}
+
+@keyframes hero-leaf-flutter-e {
+  0%,
+  100% {
+    transform: rotate(-22deg);
+  }
+  50% {
+    transform: rotate(30deg) translateY(-5px);
+  }
+}
+
+@keyframes hero-leaf-travel-f {
+  0% {
+    transform: translate3d(110vw, 40vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-16vw, 20vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-leaf-travel-g {
+  0% {
+    transform: translate3d(112vw, 24vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-18vw, 58vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-leaf-travel-h {
+  0% {
+    transform: translate3d(106vw, 56vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-14vw, 28vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes hero-leaf-flutter-f {
+  0%,
+  100% {
+    transform: rotate(32deg);
+  }
+  50% {
+    transform: rotate(-26deg) translateY(10px);
+  }
+}
+
+@keyframes hero-leaf-flutter-g {
+  0%,
+  100% {
+    transform: rotate(-20deg);
+  }
+  50% {
+    transform: rotate(34deg) translateY(-12px);
+  }
+}
+
+@keyframes hero-leaf-flutter-h {
+  0%,
+  100% {
+    transform: rotate(14deg);
+  }
+  50% {
+    transform: rotate(-40deg) translateY(8px);
+  }
+}
+
+.hero-leaf {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: #000;
+  pointer-events: none;
+}
+
+.hero-leaf svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: center;
+}
+
+.hero-leaf-a {
+  width: 4.5rem;
+  animation: hero-leaf-travel-a 23s linear infinite;
+}
+
+.hero-leaf-a svg {
+  animation: hero-leaf-flutter-a 3.4s ease-in-out infinite;
+}
+
+.hero-leaf-b {
+  width: 6.25rem;
+  animation: hero-leaf-travel-b 30s linear infinite;
+  animation-delay: -15s;
+}
+
+.hero-leaf-b svg {
+  animation: hero-leaf-flutter-b 4.2s ease-in-out infinite;
+}
+
+.hero-leaf-c {
+  width: 3.25rem;
+  animation: hero-leaf-travel-c 20s linear infinite;
+  animation-delay: -9s;
+}
+
+.hero-leaf-c svg {
+  animation: hero-leaf-flutter-c 2.8s ease-in-out infinite;
+}
+
+.hero-leaf-d {
+  width: 1.85rem;
+  animation: hero-leaf-travel-d 18s linear infinite;
+  animation-delay: -6s;
+}
+
+.hero-leaf-d svg {
+  animation: hero-leaf-flutter-d 2.6s ease-in-out infinite;
+}
+
+.hero-leaf-e {
+  width: 1.35rem;
+  animation: hero-leaf-travel-e 25s linear infinite;
+  animation-delay: -18s;
+}
+
+.hero-leaf-e svg {
+  animation: hero-leaf-flutter-e 3.1s ease-in-out infinite;
+}
+
+.hero-leaf-f {
+  width: 4.5rem;
+  animation: hero-leaf-travel-f 26s linear infinite;
+  animation-delay: -8s;
+}
+
+.hero-leaf-f svg {
+  animation: hero-leaf-flutter-f 3.6s ease-in-out infinite;
+}
+
+.hero-leaf-g {
+  width: 6.25rem;
+  animation: hero-leaf-travel-g 33s linear infinite;
+  animation-delay: -21s;
+}
+
+.hero-leaf-g svg {
+  animation: hero-leaf-flutter-g 4.4s ease-in-out infinite;
+}
+
+.hero-leaf-h {
+  width: 3.25rem;
+  animation: hero-leaf-travel-h 21s linear infinite;
+  animation-delay: -5s;
+}
+
+.hero-leaf-h svg {
+  animation: hero-leaf-flutter-h 2.9s ease-in-out infinite;
+}
+
 .animate-fade-up {
   animation: fade-up 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -299,7 +609,13 @@ body {
   .animate-fade-up,
   .animate-float,
   .animate-float-slow,
-  .animate-marquee {
+  .animate-marquee,
+  .hero-leaf,
+  .hero-leaf svg {
     animation: none;
+  }
+
+  .hero-leaf {
+    opacity: 0;
   }
 }

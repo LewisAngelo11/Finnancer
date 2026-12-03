@@ -7,11 +7,11 @@ const columns = [
   },
   {
     title: "Recursos",
-    links: ["Centro de ayuda", "Guías contables", "Webinars", "API docs", "Estado del servicio"],
+    links: ["Centro de ayuda", "Guías contables", "Estado del servicio"],
   },
   {
     title: "Empresa",
-    links: ["Sobre nosotros", "Blog", "Trabaja con nosotros", "Contacto", "Prensa"],
+    links: ["Sobre nosotros", "Blog", "Contacto"],
   },
   {
     title: "Legal",

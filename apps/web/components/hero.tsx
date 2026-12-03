@@ -1,19 +1,14 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import { ArrowRight } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { gsap } from "gsap";
 import Link from "next/link";
 import { HeroDashboard } from "./hero-dashboard";
 import { HeroLeaves } from "./hero-leaves";
 import { HeroNav } from "./navbar";
-import { type ModalOrigin } from "./auth-modal-shell";
-
-const ease = [0.22, 1, 0.36, 1] as const;
-
-const primaryCta =
-  "group inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-black transition-colors hover:bg-neutral-200 sm:w-auto";
-const secondaryCta =
-  "inline-flex h-10 w-full items-center justify-center rounded-lg border border-white/15 px-5 text-sm font-medium text-white transition-colors hover:border-white/30 hover:bg-white/5 sm:w-auto";
+import { modalOriginFromElement, type ModalOrigin } from "./auth-modal-shell";
+import { primaryCta, secondaryCta } from "./cta-styles";
 
 export function Hero({
   onLogin,
@@ -22,38 +17,58 @@ export function Hero({
   onLogin: (origin: ModalOrigin) => void;
   hasSession: boolean;
 }) {
-  const reduceMotion = useReducedMotion();
+  const sectionRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const ctx = gsap.context(() => {
+      gsap
+        .timeline({ defaults: { ease: "expo.out" } })
+        .from(".hero-line-inner", { yPercent: 115, duration: 1.15, stagger: 0.17 }, 0.08)
+        .from(".hero-fade", { y: 22, opacity: 0, duration: 0.65, stagger: 0.09 }, 0.38)
+        .from(
+          panelRef.current,
+          { x: 72, opacity: 0, rotateY: -9, scale: 0.965, transformPerspective: 1200, duration: 1 },
+          0.5,
+        );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, []);
 
   return (
-    <section className="relative flex min-h-svh flex-col overflow-hidden bg-[#0a0a0a] pb-20">
+    <section ref={sectionRef} className="relative flex min-h-svh flex-col overflow-hidden bg-[#0a0a0a] pb-20">
       <img
         src="/hero-landscape.jpg"
         alt=""
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        className="pointer-events-none absolute inset-x-0 top-0 h-svh w-full object-cover object-[30%_center] mask-[linear-gradient(to_bottom,black_65%,transparent)] md:inset-y-0 md:h-full md:object-center md:mask-image:none"
       />
+      {/* Móvil: la foto solo cubre la primera pantalla (sin zoom excesivo). */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_90%_80%_at_50%_40%,rgb(0_0_0/0.76)_0%,rgb(0_0_0/0.9)_52%,black_100%)]"
       />
       <HeroLeaves />
-      <HeroNav hasSession={hasSession} />
+      <HeroNav hasSession={hasSession} onLogin={onLogin} />
       <div className="relative z-10 mx-auto grid w-[min(1120px,calc(100%-4rem))] flex-1 content-center items-center gap-10 py-12 lg:grid-cols-[minmax(0,22rem)_minmax(0,42rem)] lg:justify-center lg:gap-14">
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, x: -64 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.85, delay: 0.08, ease }}
-        >
+        <div>
           <h1 className="font-display text-4xl font-bold leading-[1.05] tracking-[-0.03em] text-white sm:text-5xl">
-            Tus finanzas,
-            <span className="block text-neutral-500">en un solo lugar.</span>
+            <span className="mb-[-0.12em] block overflow-hidden pb-[0.12em]">
+              <span className="hero-line-inner block">Tus finanzas,</span>
+            </span>
+            <span className="mb-[-0.12em] block overflow-hidden pb-[0.12em] text-neutral-500">
+              <span className="hero-line-inner block">en un solo lugar.</span>
+            </span>
           </h1>
 
-          <p className="mt-5 max-w-sm text-sm leading-relaxed text-neutral-400 sm:text-base">
+          <p className="hero-fade mt-5 max-w-sm text-sm leading-relaxed text-neutral-400 sm:text-base">
             Organiza tus ingresos, gastos y cuentas, y lleva la contabilidad de tu
             negocio con una experiencia clara y fácil de entender.
           </p>
 
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <div className="hero-fade mt-7 flex flex-col gap-3 sm:flex-row">
             {hasSession ? (
               <Link href="/app" className={primaryCta}>
                 Ir al panel
@@ -68,7 +83,7 @@ export function Hero({
                 <button
                   type="button"
                   onClick={(event) =>
-                    onLogin(event.currentTarget.getBoundingClientRect())
+                    onLogin(modalOriginFromElement(event.currentTarget))
                   }
                   className={secondaryCta}
                 >
@@ -79,20 +94,15 @@ export function Hero({
           </div>
 
           {!hasSession && (
-            <p className="mt-6 font-mono text-xs text-neutral-600">
+            <p className="hero-fade mt-6 font-mono text-xs text-neutral-600">
               Plan Emprendedor gratuito · 14 días de prueba en Profesional
             </p>
           )}
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={reduceMotion ? false : { opacity: 0, x: "22%" }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 1.05, delay: 0.8, ease }}
-          className="min-w-0"
-        >
+        <div ref={panelRef} className="min-w-0">
           <HeroDashboard />
-        </motion.div>
+        </div>
       </div>
     </section>
   );

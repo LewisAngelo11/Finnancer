@@ -12,7 +12,8 @@ import {
   Sparkles,
   User,
 } from "lucide-react";
-import { AuthModalShell, type ModalOrigin } from "./auth-modal-shell";
+import { type ModalOrigin } from "./auth-modal-shell";
+import { GsapAuthModalShell } from "./gsap-auth-modal-shell";
 import { SocialAuth } from "./social-auth";
 import { Logo } from "./logo";
 import { markSessionActive } from "@/lib/session";
@@ -72,7 +73,7 @@ export function RegisterModal({
   {/* Render confirmation message */}
   if (confirmationSent) {
     return (
-<AuthModalShell open={open} onClose={onClose} origin={origin}>
+      <GsapAuthModalShell open={open} onClose={onClose} origin={origin}>
         <div className="flex justify-center">
           <Logo />
         </div>
@@ -103,12 +104,12 @@ export function RegisterModal({
             Entendido
           </button>
         </div>
-      </AuthModalShell>
+      </GsapAuthModalShell>
     );
   }
 
   return (
-    <AuthModalShell open={open} onClose={onClose} origin={origin}>
+    <GsapAuthModalShell open={open} onClose={onClose} origin={origin}>
       <div className="flex justify-center">
         <Logo />
       </div>
@@ -250,6 +251,6 @@ export function RegisterModal({
           Inicia sesión
         </button>
       </p>
-    </AuthModalShell>
+    </GsapAuthModalShell>
   );
 }

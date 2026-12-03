@@ -3,7 +3,7 @@
 import { Check } from "lucide-react";
 import Link from "next/link";
 import { PlanRail } from "./plan-rail";
-import { type ModalOrigin } from "./auth-modal-shell";
+import { modalOriginFromElement, type ModalOrigin } from "./auth-modal-shell";
 
 const plans = [
   {
@@ -164,7 +164,7 @@ export function Pricing({
                 ) : (
                   <button
                     type="button"
-                    onClick={(event) => onSignup(event.currentTarget.getBoundingClientRect())}
+                    onClick={(event) => onSignup(modalOriginFromElement(event.currentTarget))}
                     className={`mt-8 flex w-full cursor-pointer items-center justify-center rounded-full px-6 py-3 font-semibold transition-colors ${
                       plan.highlighted
                         ? "bg-black text-white hover:bg-neutral-800"

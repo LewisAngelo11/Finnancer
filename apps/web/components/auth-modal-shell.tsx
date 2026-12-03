@@ -10,7 +10,15 @@ export type ModalOrigin = {
   y: number;
   width: number;
   height: number;
+  // The button that opened the modal. The GSAP shell hides it while the
+  // modal is open and shows it again when the modal shrinks back.
+  element?: HTMLElement | null;
 };
+
+export function modalOriginFromElement(element: HTMLElement): ModalOrigin {
+  const rect = element.getBoundingClientRect();
+  return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, element };
+}
 
 type AuthModalShellProps = {
   open: boolean;
@@ -101,10 +109,10 @@ export function AuthModalShell({
             animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
             exit={panelExit}
             transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className="relative h-full w-full sm:h-auto sm:max-w-md"
+            className="relative h-full w-full sm:h-auto sm:max-w-md lg:max-w-xl"
             style={{ transformOrigin: "50% 50%" }}
           >
-            <div className="relative flex h-full w-full flex-col overflow-y-auto border border-white/10 bg-black/60 p-6 shadow-[0_40px_120px_-20px_rgb(0_0_0/0.8)] backdrop-blur-md sm:block sm:h-auto sm:overflow-visible sm:rounded-3xl sm:p-9">
+            <div className="relative flex h-full w-full flex-col overflow-y-auto border border-white/10 bg-black/60 p-6 shadow-[0_40px_120px_-20px_rgb(0_0_0/0.8)] backdrop-blur-md sm:block sm:h-auto sm:overflow-visible sm:rounded-3xl sm:p-9 lg:px-12 lg:py-12">
               <div className="bg-grid-dark pointer-events-none absolute inset-0 opacity-40" />
               <button
                 type="button"
@@ -114,7 +122,7 @@ export function AuthModalShell({
               >
                 <X className="h-4 w-4" />
               </button>
-              <div className="relative flex flex-1 flex-col justify-center sm:block">
+              <div className="relative flex flex-1 flex-col justify-center sm:mx-auto sm:block sm:w-full sm:max-w-94">
                 {children}
               </div>
             </div>

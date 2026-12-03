@@ -3,7 +3,8 @@
 import { useState, type FormEvent, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
-import { AuthModalShell, type ModalOrigin } from "./auth-modal-shell";
+import { type ModalOrigin } from "./auth-modal-shell";
+import { GsapAuthModalShell } from "./gsap-auth-modal-shell";
 import { SocialAuth } from "./social-auth";
 import { Logo } from "./logo";
 import { markSessionActive } from "@/lib/session";
@@ -70,7 +71,7 @@ export function LoginModal({
   }, []);
 
   return (
-    <AuthModalShell open={open} onClose={onClose} origin={origin}>
+    <GsapAuthModalShell open={open} onClose={onClose} origin={origin}>
       <div className="flex justify-center">
         <Logo />
       </div>
@@ -200,6 +201,6 @@ export function LoginModal({
           Crea una gratis
         </button>
       </p>
-    </AuthModalShell>
+    </GsapAuthModalShell>
   );
 }

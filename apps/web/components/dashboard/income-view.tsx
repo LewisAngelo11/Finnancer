@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  MoreHorizontal,
   Plus,
   Search,
   TrendingUp,
@@ -17,6 +16,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Select } from "../ui/select";
 import { Skeleton } from "../ui/skeleton";
 import { useEffect, useState } from "react";
+import { RowActionsMenu, transactionActions } from "./row-actions-menu";
 import {
   CategoryFormDialog,
   categoriaFromRecord,
@@ -424,7 +424,7 @@ export function IncomeView({
                   {loadingTransactions ? (
                     <IncomesTableSkeleton />
                   ) : (
-                    transactions.map((transaction) => (
+                    transactions.map((transaction, index) => (
                       <tr
                         key={transaction.id}
                         className="transition-colors hover:bg-overlay-soft"
@@ -455,13 +455,11 @@ export function IncomeView({
                           {formatDateTime(transaction.occurred_at)}
                         </td>
                         <td className="px-3 py-3.5">
-                          <button
-                            type="button"
-                            aria-label={`Acciones de ${transaction.concept}`}
-                            className="grid h-8 w-8 place-items-center rounded-lg text-faint transition-colors hover:bg-overlay hover:text-foreground"
-                          >
-                            <MoreHorizontal className="h-4 w-4" />
-                          </button>
+                          <RowActionsMenu
+                            buttonLabel={`Acciones de ${transaction.concept}`}
+                            opensUp={index > 0 || transactions.length - 1 === index}
+                            actions={transactionActions}
+                          />
                         </td>
                       </tr>
                     ))

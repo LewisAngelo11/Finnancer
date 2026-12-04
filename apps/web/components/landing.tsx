@@ -5,7 +5,7 @@ import { Navbar } from "./navbar";
 import { Hero } from "./hero";
 import { Logos } from "./logos";
 import { Features } from "./features";
-import { Stats } from "./stats";
+import { Philosophy } from "./philosophy";
 import { HowItWorks } from "./how-it-works";
 import { Pricing } from "./pricing";
 import { CTA } from "./cta";
@@ -51,7 +51,7 @@ export function Landing({ initialHasSession }: { initialHasSession: boolean }) {
       <Hero onLogin={openLogin} hasSession={hasSession} />
       <Logos />
       <Features />
-      <Stats />
+      <Philosophy />
       <HowItWorks />
       <Pricing onSignup={openRegister} hasSession={hasSession} />
       <CTA hasSession={hasSession} />

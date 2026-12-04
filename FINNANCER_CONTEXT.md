@@ -2,7 +2,7 @@
 
 > Este archivo proporciona contexto de producto, negocio, UX y arquitectura conceptual para agentes de IA que trabajen en el proyecto Finnancer.
 >
-> Última actualización: 7 de noviembre de 2026. Distinguir siempre entre contenido comercial, decisiones de producto y funcionalidades implementadas.
+> Última actualización: 3 de diciembre de 2026. Distinguir siempre entre contenido comercial, decisiones de producto y funcionalidades implementadas.
 >
 > **IMPORTANTE:** Antes de modificar, crear o eliminar funcionalidades, leer este archivo. No asumir que Finnancer funciona como un ERP tradicional, un software exclusivo para contadores o una aplicación genérica de finanzas.
 
@@ -929,3 +929,120 @@ dar prioridad a lo que está explícitamente definido.
 Si algo no está definido, marcarlo como una decisión pendiente en lugar de inventarlo.
 
 > **Finnancer debe crecer a partir de decisiones de producto reales, no a partir de suposiciones del agente.**
+
+---
+
+# 27. Brand Identity & Design Philosophy
+
+Esta sección documenta la identidad de marca y la filosofía de diseño de Finnancer.
+Sirve como guía creativa para tareas de UI, UX, branding y motion design.
+
+No reemplaza las secciones 16 (Filosofía de UX), 22 (Diseño visual) ni 23 (Paleta de
+referencia). Los tokens, el acento `#46E24D` y las reglas de tema siguen definidos
+allí. No cambiar la identidad visual global por iniciativa del agente.
+
+## Identidad de marca
+
+Finnancer tiene una identidad visual y conceptual inspirada en los bosques y la
+naturaleza, en particular por lo que representan: crecimiento, estabilidad,
+tranquilidad, equilibrio y conexión.
+
+La naturaleza es una fuente de inspiración artística y filosófica. No es una
+temática decorativa obligatoria ni una instrucción para llenar la interfaz de
+motivos naturales.
+
+## Principios de marca
+
+Los cuatro pilares de Finnancer son:
+
+* **Growth — Crecimiento** (ícono `Sprout`): ayudar al usuario a construir un futuro financiero mejor.
+* **Stability — Estabilidad** (ícono `TreePine`): transmitir confianza, seguridad, tranquilidad y control.
+* **Simplicity — Simplicidad** (ícono `Leaf`): hacer comprensible lo que tradicionalmente resulta complicado.
+* **Harmony — Armonía** (ícono `Wind`): conseguir que la interfaz, las animaciones y la funcionalidad convivan de forma natural.
+
+En la landing, la copia visible usa los nombres en español. No volver a publicarlos
+en inglés sin una decisión explícita. Esa sección de filosofía sustituye los cuatro
+mensajes “Organiza, Consulta, Concilia y Entiende” descritos en el punto 5 de la
+sección 23; esa lista ya no describe la landing actual.
+
+## Logotipo y simbolismo
+
+El logotipo de Finnancer se compone de un círculo verde, seis nodos circulares y
+una estructura central ramificada.
+
+Su lectura conceptual se asocia con el crecimiento, la conexión, el equilibrio, la
+naturaleza, la tecnología y la organización de un ecosistema financiero.
+
+No redibujar el símbolo, cambiar su color ni reinterpretarlo en la interfaz sin
+una indicación explícita.
+
+## Lenguaje visual
+
+* Minimalismo intencional.
+* Estética moderna, sobria y sofisticada.
+* Paleta predominantemente monocromática, con acentos verdes. Los valores concretos siguen en la sección 23.
+* Uso consciente del espacio negativo.
+* Jerarquía visual y tipográfica clara.
+* Referencias naturales sutiles, nunca competitivas con el contenido.
+* Evitar diseños genéricos, repetitivos o excesivamente decorativos.
+* Diseño responsive, adaptado a cada contexto de uso y no solo reducido de la versión de escritorio.
+
+## Lenguaje de movimiento
+
+GSAP es la herramienta principal para las animaciones de marca y de transición
+espacial de Finnancer. Motion sigue presente en partes de la app; no sustituirlo
+de forma masiva solo por esta guía.
+
+El movimiento debe transmitir naturalidad, continuidad espacial, fluidez e
+intencionalidad. No animar por decorar.
+
+Patrones de referencia:
+
+* Shared Element Transitions.
+* Container Transform.
+* Origin-based Zoom Transitions.
+* Spatial Transitions.
+* Ambient Motion.
+* Staggered Animations.
+* Custom Easing Curves.
+* Scroll-triggered Reveals.
+
+macOS, en particular Quick Look del Finder, es una referencia de diseño de
+interacción: el elemento de origen se transforma en la superficie de destino y
+regresa a ese origen.
+
+Implementaciones actuales que representan esta filosofía:
+
+* Los modales de autenticación se expanden desde el botón que los abre y regresan a ese mismo origen al cerrarse.
+* El hero usa un bosque monocromático y hojas con movimiento ambiental.
+* La navegación móvil oscurece y desenfoca el fondo, y los enlaces entran animados. No usar un sidebar convencional como menú móvil de la landing.
+
+Las animaciones deben respetar el rendimiento, la accesibilidad y
+`prefers-reduced-motion`. Si el usuario pide reducir el movimiento, el contenido
+debe verse completo y sin animación.
+
+## Experiencia de marketing y experiencia de producto
+
+Las experiencias de marketing, como la landing, admiten más libertad artística:
+composiciones cinematográficas, movimiento ambiental y narrativa visual.
+
+Dentro de la aplicación financiera prevalecen la productividad, la claridad, la
+precisión, la accesibilidad y la facilidad de uso.
+
+La identidad natural debe mantenerse de forma sutil en el producto y no
+interferir con lo que el usuario está haciendo. Una referencia decorativa que
+compite con una tabla, un formulario o un saldo está fuera de esta guía.
+
+## Filosofía de diseño
+
+La identidad de Finnancer surge de un proceso creativo iterativo y exploratorio.
+Está en evolución y puede incorporar ideas nuevas durante el desarrollo. Estas
+decisiones se documentan aquí cuando se confirman; no se dan por hechas solo
+porque aparezcan en una exploración.
+
+Estos principios son una guía creativa y contextual. No son restricciones rígidas
+ni una licencia para rediseñar pantallas que no forman parte de la tarea.
+
+Principio conceptual de marca:
+
+> **Inspirado en la naturaleza. Diseñado para el crecimiento.**

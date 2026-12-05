@@ -95,7 +95,7 @@ export function Hero({
 
           {!hasSession && (
             <p className="hero-fade mt-6 font-mono text-xs text-neutral-600">
-              Plan Emprendedor gratuito · 14 días de prueba en Profesional
+              Comienza gratis · Cambia de plan cuando lo necesites
             </p>
           )}
         </div>

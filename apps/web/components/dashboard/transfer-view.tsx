@@ -20,8 +20,10 @@ import { RowActionsMenu, transactionActions } from "./row-actions-menu";
 
 import { Select } from "../ui/select";
 import { Skeleton } from "../ui/skeleton";
+import { ApiError } from "@/lib/services/api";
 import { listTransactions, transactionOf, type TransactionRecord } from "@/lib/services/transactions";
 import { formatDateTime } from "@/lib/utils/format-date";
+import { FinancialAccount, listFinancialAccounts } from "@/lib/services/accounts";
 
 const stats = [
     {
@@ -126,9 +128,11 @@ function CuentaCell({
 function FilterSelect({
     placeholder,
     options,
+    onValueChange,
 }: {
     placeholder: string;
-    options: string[];
+    options: FinancialAccount[];
+    onValueChange?: (value: string) => void;
 }) {
     return (
         <Select
@@ -136,8 +140,9 @@ function FilterSelect({
             compact
             options={[
                 { value: "", label: placeholder },
-                ...options.map((option) => ({ value: option, label: option })),
+                ...options.map((option) => ({ value: option.id, label: option.name })),
             ]}
+            onValueChange={onValueChange}
         />
     );
 }
@@ -204,37 +209,63 @@ export function TransferView({
     onNewTransfer?: () => void;
 }) {
     const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+    const [cuentas, setCuentas] = useState<FinancialAccount[]>([]);
     const [loadingTransactions, setLoadingTransactions] = useState(true);
+    const [loadError, setLoadError] = useState("");
+    const [search, setSearch] = useState("");
+    const [fromAccountFilter, setFromAccountFilter] = useState("");
+    const [toAccountFilter, setToAccountFilter] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
     const reduceMotion = useReducedMotion();
     const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
 
     const itemsPerPage = 5;
-    const totalPages = Math.ceil(transactions.length / itemsPerPage);
 
+    const normalizeSearch = search.trim().toLocaleLowerCase("es");
+    const visibleTransactions = transactions.filter((transaction) => {
+        const matchesSearch =
+            normalizeSearch.length === 0 ||
+            transaction.concept.toLocaleLowerCase("es").includes(normalizeSearch);
+        const matchesFromAccount =
+            fromAccountFilter === "" ||
+            transaction.from_account?.id === fromAccountFilter;
+        const matchesToAccount =
+            toAccountFilter === "" ||
+            transaction.to_account?.id === toAccountFilter;
+        return matchesSearch && matchesFromAccount && matchesToAccount;
+    });
+
+    const totalPages = Math.ceil(visibleTransactions.length / itemsPerPage);
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
-    const paginatedTransactions = transactions.slice(startIndex, endIndex);
+    const paginatedTransactions = visibleTransactions.slice(startIndex, endIndex);
 
     useEffect(() => {
         let active = true;
 
-        const getTransactions = async () => {
-            setLoadingTransactions(true);
-
+        const getAllData = async () => {
             try {
-                const records = await listTransactions();
+                const [transacciones, cuentas] = await Promise.all([
+                    listTransactions(),
+                    listFinancialAccounts()
+                ]);
+
+                setTransactions(transactionOf(transacciones, "transfer"));
+                setCuentas(cuentas);
+            } catch (error: unknown) {
                 if (!active) return;
-                setTransactions(transactionOf(records, "transfer"));
-            } catch (error) {
-                if (!active) return;
-                console.error("Error fetching transactions:", error);
+
+                setLoadError(
+                    error instanceof ApiError
+                        ? error.message
+                        : "No se pudieron cargar algunas de las entidades.",
+                );
             } finally {
                 if (active) setLoadingTransactions(false);
             }
-        };
+        }
 
-        getTransactions();
+        getAllData();
 
         return () => {
             active = false;
@@ -347,7 +378,7 @@ export function TransferView({
             </div>
 
             <div
-                className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
+                className="mt-6 min-w-0 max-w-full rounded-2xl border border-border bg-surface"
                 aria-busy={loadingTransactions}
             >
                 <AnimatePresence mode="wait" initial={false}>
@@ -378,11 +409,22 @@ export function TransferView({
                         <input
                             placeholder="Buscar por concepto…"
                             disabled={loadingTransactions}
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
                             className="w-full bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
                         />
                     </label>
                     <div className="flex flex-wrap items-center gap-2">
-                        <FilterSelect placeholder="Todas las cuentas" options={CUENTAS} />
+                        <FilterSelect
+                            placeholder="Cuenta de origen"
+                            options={cuentas}
+                            onValueChange={setFromAccountFilter}
+                        />
+                        <FilterSelect
+                            placeholder="Cuenta destino"
+                            options={cuentas}
+                            onValueChange={setToAccountFilter}
+                        />
                     </div>
                 </div>
 
@@ -462,10 +504,10 @@ export function TransferView({
                         <Skeleton width={180} height={12} radius={6} />
                     ) : (
                         <p className="text-xs text-muted-foreground">
-                            Mostrando {startIndex + 1}–
-                            {endIndex <= transactions.length 
-                                ? `${endIndex}` 
-                                : `${transactions.length}`} de {transactions.length} transferencias
+                            Mostrando {visibleTransactions.length > 0 ? startIndex + 1 : "0"}–
+                            {endIndex <= visibleTransactions.length
+                                ? `${endIndex}`
+                                : `${visibleTransactions.length}`} de {visibleTransactions.length} transferencias
                         </p>
                     )}
                     <div className="flex items-center gap-1">

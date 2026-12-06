@@ -28,6 +28,7 @@ import { ApiError } from "@/lib/services/api";
 import { createCategory, updateCategory, customCategoriesOf, listCategories, categoriesOf } from "@/lib/services/categories";
 import { listTransactions, transactionOf, type TransactionRecord } from "@/lib/services/transactions";
 import { formatDateTime } from "@/lib/utils/format-date";
+import { FinancialAccount, listFinancialAccounts } from "@/lib/services/accounts";
 
 const stats = [
   {
@@ -146,9 +147,11 @@ function ExpensesTableSkeleton() {
 function FilterSelect({
   placeholder,
   options,
+  onValueChange
 }: {
   placeholder: string;
-  options: string[];
+  options: FinancialAccount[] | Categoria[];
+  onValueChange?: (value: string) => void;
 }) {
   return (
     <Select
@@ -156,8 +159,12 @@ function FilterSelect({
       compact
       options={[
         { value: "", label: placeholder },
-        ...options.map((option) => ({ value: option, label: option })),
+        ...options.map((option) => ({
+          value: option.id ? option.id : "",
+          label: "name" in option ? option.name : option.nombre
+        })),
       ]}
+      onValueChange={onValueChange}
     />
   );
 }
@@ -167,85 +174,76 @@ export function ExpenseView({
 }: {
   onNewExpense?: () => void;
 }) {
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [customCategories, setCustomCategories] = useState<Categoria[]>([]);
-  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+  const [cuentas, setCuentas] = useState<FinancialAccount[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadingTransactions, setLoadingTransactions] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const reduceMotion = useReducedMotion();
-  const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
   const [categoryDialog, setCategoryDialog] = useState<{
     mode: CategoryDialogMode;
     categoria?: Categoria;
   } | null>(null);
 
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [accountsFilter, setAccountsFilter] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const reduceMotion = useReducedMotion();
+  const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
+
   const itemsPerPage = 5;
   const totalPages = Math.ceil(transactions.length / itemsPerPage);
 
+  const normalizeSearch = search.trim().toLocaleLowerCase("es");
+  const visibleTransactions = transactions.filter((transaction) => {
+    const matchesSearch =
+      normalizeSearch.length === 0 ||
+      transaction.concept.toLocaleLowerCase("es").includes(normalizeSearch)
+    const matchesCategoryFilter = categoryFilter === "" || transaction.category?.id === categoryFilter
+    const matchesAccountFilter = accountsFilter === "" || transaction.from_account?.id === accountsFilter
+    return matchesSearch && matchesCategoryFilter && matchesAccountFilter;
+  });
+
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
-  const paginatedTransactions = transactions.slice(startIndex, endIndex);
+  const paginatedTransactions = visibleTransactions.slice(startIndex, endIndex);
 
   useEffect(() => {
     let active = true;
 
-    const loadCategories = async () => {
+    const getAllData = async () => {
       try {
-        const records = await listCategories();
+        const [transacciones, categorias, cuentas] = await Promise.all([
+          listTransactions(),
+          listCategories(),
+          listFinancialAccounts()
+        ]);
 
-        if (!active) return;
+        setTransactions(transactionOf(transacciones, "expense"));
 
-        // Todas las categorías
-        setCategorias(
-          categoriesOf(records, "expense").map(categoriaFromRecord)
-        );
+        setCategorias(categoriesOf(categorias, "expense").map(categoriaFromRecord));
+        setCustomCategories(customCategoriesOf(categorias, "expense").map(categoriaFromRecord));
 
-        // Solo las categorías personalizadas
-        setCustomCategories(
-          customCategoriesOf(records, "expense").map(categoriaFromRecord)
-        )
-        setLoadError("");
+        setCuentas(cuentas);
       } catch (error: unknown) {
         if (!active) return;
 
         setLoadError(
           error instanceof ApiError
             ? error.message
-            : "No se pudieron cargar las categorías.",
+            : "No se pudieron cargar algunas de las entidades.",
         );
       } finally {
-        if (active) setLoadingCategories(false);
+        if (active) {
+          setLoadingTransactions(false);
+          setLoadingCategories(false);
+        }
       }
-    };
+    }
 
-    loadCategories();
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    const getTransactions = async () => {
-      setLoadingTransactions(true);
-
-      try {
-        const records = await listTransactions();
-        if (!active) return;
-        setTransactions(transactionOf(records, "expense"));
-      } catch (error) {
-        if (!active) return;
-        console.error("Error fetching transactions:", error);
-      } finally {
-        if (active) setLoadingTransactions(false);
-      }
-    };
-
-    getTransactions();
+    getAllData();
 
     return () => {
       active = false;
@@ -428,7 +426,7 @@ export function ExpenseView({
       </div>
 
       <div
-        className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
+        className="mt-6 min-w-0 max-w-full rounded-2xl border border-border bg-surface"
         aria-busy={loadingTransactions}
       >
         <AnimatePresence mode="wait" initial={false}>
@@ -459,12 +457,14 @@ export function ExpenseView({
             <input
               placeholder="Buscar por concepto…"
               disabled={loadingTransactions}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
               className="w-full bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
             />
           </label>
           <div className="flex flex-wrap items-center gap-2">
-            <FilterSelect placeholder="Todas las categorías" options={categorias.map((categoria) => categoria.nombre)} />
-            <FilterSelect placeholder="Todas las cuentas" options={CUENTAS} />
+            <FilterSelect placeholder="Todas las categorías" options={categorias} onValueChange={setCategoryFilter} />
+            <FilterSelect placeholder="Todas las cuentas" options={cuentas} onValueChange={setAccountsFilter}/>
           </div>
         </div>
 
@@ -535,10 +535,10 @@ export function ExpenseView({
             <Skeleton width={148} height={12} radius={6} />
           ) : (
             <p className="text-xs text-muted-foreground">
-              Mostrando {startIndex + 1}–
-              {endIndex <= transactions.length 
+              Mostrando {visibleTransactions.length > 0 ? startIndex + 1 : "0"}–
+              {endIndex <= visibleTransactions.length 
                 ? `${endIndex}` 
-                : `${transactions.length}`} de {transactions.length} gastos
+                : `${visibleTransactions.length}`} de {visibleTransactions.length} gastos
             </p>
           )}
           <div className="flex items-center gap-1">

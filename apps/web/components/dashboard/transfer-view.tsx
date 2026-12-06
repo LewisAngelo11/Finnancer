@@ -205,8 +205,16 @@ export function TransferView({
 }) {
     const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
     const [loadingTransactions, setLoadingTransactions] = useState(true);
+    const [currentPage, setCurrentPage] = useState(1);
     const reduceMotion = useReducedMotion();
     const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
+
+    const itemsPerPage = 5;
+    const totalPages = Math.ceil(transactions.length / itemsPerPage);
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    const paginatedTransactions = transactions.slice(startIndex, endIndex);
 
     useEffect(() => {
         let active = true;
@@ -394,7 +402,7 @@ export function TransferView({
                             {loadingTransactions ? (
                                 <TransfersTableSkeleton />
                             ) : (
-                                transactions.map((transaction, index) => (
+                                paginatedTransactions.map((transaction, index) => (
                                 <tr
                                     key={transaction.id}
                                     className="transition-colors hover:bg-overlay-soft"
@@ -454,24 +462,36 @@ export function TransferView({
                         <Skeleton width={180} height={12} radius={6} />
                     ) : (
                         <p className="text-xs text-muted-foreground">
-                            Mostrando 1–{transactions.length} de {transactions.length} transferencias
+                            Mostrando {startIndex + 1}–
+                            {endIndex <= transactions.length 
+                                ? `${endIndex}` 
+                                : `${transactions.length}`} de {transactions.length} transferencias
                         </p>
                     )}
                     <div className="flex items-center gap-1">
                         <button
                             type="button"
-                            disabled
+                            disabled={currentPage === 1}
+                            onClick={() => setCurrentPage((prev) => prev - 1)}
                             aria-label="Página anterior"
                             className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint"
                         >
                             <ChevronLeft className="h-4 w-4" />
                         </button>
-                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-overlay-strong text-sm font-medium">
-                            1
-                        </span>
+                        {Array.from({ length: totalPages }, (_, index) => (
+                            <button
+                                key={index}
+                                type="button"
+                                onClick={() => setCurrentPage(index + 1)}
+                                className={`${currentPage === index + 1 ? "bg-overlay-strong border-muted text-muted-foreground/80" : "bg-white border-border text-muted-foreground"} border grid h-8 w-8 place-items-center rounded-lg text-sm font-medium`}
+                            >
+                                {index + 1}
+                            </button>
+                        ))}
                         <button
                             type="button"
-                            disabled
+                            disabled={currentPage >= totalPages}
+                            onClick={() => setCurrentPage((prev) => prev + 1)}
                             aria-label="Página siguiente"
                             className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint"
                         >

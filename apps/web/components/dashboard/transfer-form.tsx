@@ -1,28 +1,39 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type SubmitEvent } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRightLeft,
   BookmarkPlus,
   Check,
+  CheckCircle,
   CheckCircle2,
   Clock,
+  Loader2,
   DollarSign,
   Hash,
   MessageSquareText,
   PenLine,
   Wallet,
+  XCircle,
 } from "lucide-react";
+import toast from "react-hot-toast";
 
 import { Select } from "../ui/select";
 import { DateInput } from "../ui/date-input";
 import { TimeInput } from "../ui/time-input";
+import { MoneyInput } from "../ui/money-input";
 import { ApiError } from "@/lib/services/api";
 import {
   listFinancialAccounts,
   type FinancialAccount,
 } from "@/lib/services/accounts";
+import {
+  createTransaction,
+  type TransactionInput,
+} from "@/lib/services/transactions";
+import { isDateTimeInFuture } from "@/lib/utils/is-date-time-in-future";
 import { TransactionScheduleSection } from "./transaction-schedule-section";
 
 const fieldClasses =
@@ -50,10 +61,17 @@ export function TransferForm({
   onCreateFrequent?: () => void;
 }) {
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
+  const [concepto, setConcepto] = useState("");
   const [cuentaOrigenId, setCuentaOrigenId] = useState("");
   const [cuentaDestinoId, setCuentaDestinoId] = useState("");
-  const [estado, setEstado] = useState<"Completada" | "Pendiente">("Completada");
+  const [fecha, setFecha] = useState("");
+  const [hora, setHora] = useState("");
+  const [estado, setEstado] = useState<"completed" | "pending">("completed");
   const [programmed, setProgrammed] = useState(false);
+  const [monto, setMonto] = useState("");
+  const [referencia, setReferencia] = useState("");
+  const [notas, setNotas] = useState("");
+  const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
@@ -88,8 +106,6 @@ export function TransferForm({
     return () => {
       active = false;
     };
-    // Solo en montaje: preselección inicial de cuentas
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const cuentaOrigen = useMemo(
@@ -119,6 +135,86 @@ export function TransferForm({
     setCuentaOrigenId(cuentaDestinoId);
     setCuentaDestinoId(cuentaOrigenId);
   }
+
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    try {
+      setLoading(true);
+      setLoadError("");
+
+      const formData = new FormData(event.currentTarget);
+      const transferDate = formData.get("transfer-date");
+      const transferTime = formData.get("transfer-time");
+
+      if (typeof transferDate !== "string" || typeof transferTime !== "string") {
+        setLoadError("Fecha y hora son requeridos.");
+        return;
+      }
+
+      const montoSinFormato = monto.replace(/[^\d.]/g, "");
+      const fromAccountId = cuentaOrigenId.trim() === "" ? null : cuentaOrigenId;
+      const toAccountId = cuentaDestinoId.trim() === "" ? null : cuentaDestinoId;
+      const referenceFormat = referencia.trim() === "" ? null : referencia.trim();
+      const notesFormat = notas.trim() === "" ? null : notas.trim();
+
+      const body: TransactionInput = {
+        type: "transfer",
+        concept: concepto,
+        amount: Number(montoSinFormato),
+        date: transferDate,
+        time: transferTime,
+        reference: referenceFormat,
+        from_account_id: fromAccountId,
+        to_account_id: toAccountId,
+        status: estado,
+        notes: notesFormat,
+      };
+
+      await createTransaction(body);
+      toast.success("¡Transacción creada con éxito!", {
+        icon: <CheckCircle className="h-5 w-5 text-primary" />,
+      });
+
+      setConcepto("");
+      setMonto("");
+      setFecha("");
+      setHora("");
+      setEstado("completed");
+      setReferencia("");
+      setNotas("");
+      setProgrammed(false);
+
+      if (accounts.length >= 1) {
+        setCuentaOrigenId(accounts[0].id);
+      } else {
+        setCuentaOrigenId("");
+      }
+      if (accounts.length >= 2) {
+        setCuentaDestinoId(accounts[1].id);
+      } else {
+        setCuentaDestinoId("");
+      }
+
+      onCancel?.();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        toast.error(error.message, {
+          icon: <XCircle className="h-5 w-5 text-red-400" />,
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const isDateFuture = isDateTimeInFuture(fecha, hora);
+
+  useEffect(() => {
+    if (isDateFuture && estado !== "pending") {
+      setEstado("pending");
+    }
+  }, [isDateFuture, estado]);
 
   return (
     <>
@@ -156,7 +252,7 @@ export function TransferForm({
       </div>
 
       <form
-        onSubmit={(event) => event.preventDefault()}
+        onSubmit={handleSubmit}
         className="mt-8 rounded-2xl border border-border bg-surface p-6 sm:p-8"
       >
         <div className="mb-7 grid gap-4 rounded-2xl border border-border bg-overlay-soft p-4 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:gap-3 sm:p-5">
@@ -230,6 +326,8 @@ export function TransferForm({
                 id="transfer-concept"
                 type="text"
                 required
+                value={concepto}
+                onChange={(event) => setConcepto(event.target.value)}
                 placeholder="Ej. Fondeo de cuenta operativa"
                 className={inputClasses}
               />
@@ -239,12 +337,39 @@ export function TransferForm({
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <label htmlFor="transfer-origin" className={labelClasses}>
-                Cuenta de origen <span className="text-primary">*</span>
+                Cuenta de origen
+                <AnimatePresence initial={false} mode="wait">
+                  {estado === "completed" ? (
+                    <motion.span
+                      key="required"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      className="text-primary"
+                    >
+                      {" "}
+                      *
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="opcional"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      className="normal-case text-faint"
+                    >
+                      {" "}
+                      · opcional
+                    </motion.span>
+                  )}
+                </AnimatePresence>
               </label>
               <Select
                 id="transfer-origin"
                 label="Cuenta de origen"
-                required
+                required={estado === "completed"}
                 value={cuentaOrigenId}
                 onValueChange={(value) => {
                   setCuentaOrigenId(value);
@@ -259,12 +384,39 @@ export function TransferForm({
             </div>
             <div>
               <label htmlFor="transfer-destination" className={labelClasses}>
-                Cuenta destino <span className="text-primary">*</span>
+                Cuenta destino
+                <AnimatePresence initial={false} mode="wait">
+                  {estado === "completed" ? (
+                    <motion.span
+                      key="required"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      className="text-primary"
+                    >
+                      {" "}
+                      *
+                    </motion.span>
+                  ) : (
+                    <motion.span
+                      key="opcional"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.18 }}
+                      className="normal-case text-faint"
+                    >
+                      {" "}
+                      · opcional
+                    </motion.span>
+                  )}
+                </AnimatePresence>
               </label>
               <Select
                 id="transfer-destination"
                 label="Cuenta destino"
-                required
+                required={estado === "completed"}
                 value={cuentaDestinoId}
                 onValueChange={setCuentaDestinoId}
                 options={opcionesDestino}
@@ -280,13 +432,23 @@ export function TransferForm({
                 {programmed ? "Próxima ejecución" : "Fecha"}{" "}
                 <span className="text-primary">*</span>
               </label>
-              <DateInput id="transfer-date" required />
+              <DateInput
+                id="transfer-date"
+                required
+                value={fecha}
+                onValueChange={setFecha}
+              />
             </div>
             <div>
               <label htmlFor="transfer-time" className={labelClasses}>
                 Hora <span className="text-primary">*</span>
               </label>
-              <TimeInput id="transfer-time" required />
+              <TimeInput
+                id="transfer-time"
+                required
+                value={hora}
+                onValueChange={setHora}
+              />
             </div>
             <div>
               <label htmlFor="transfer-reference" className={labelClasses}>
@@ -298,6 +460,8 @@ export function TransferForm({
                 <input
                   id="transfer-reference"
                   type="text"
+                  value={referencia}
+                  onChange={(event) => setReferencia(event.target.value)}
                   placeholder="Ej. SPEI-000000"
                   className={inputClasses}
                 />
@@ -312,11 +476,11 @@ export function TransferForm({
               </label>
               <div className={fieldClasses}>
                 <DollarSign className="h-4 w-4 shrink-0 text-subtle" />
-                <input
+                <MoneyInput
                   id="transfer-amount"
-                  type="text"
                   required
-                  inputMode="decimal"
+                  value={monto}
+                  onChange={setMonto}
                   placeholder="0.00"
                   className={`${inputClasses} font-semibold tabular-nums`}
                 />
@@ -329,23 +493,24 @@ export function TransferForm({
             <div>
               <span className={labelClasses}>Estado</span>
               <div className="grid grid-cols-2 gap-2">
-                {(["Completada", "Pendiente"] as const).map((option) => {
-                  const Icon = option === "Completada" ? CheckCircle2 : Clock;
+                {(["completed", "pending"] as const).map((option) => {
+                  const Icon = option === "completed" ? CheckCircle2 : Clock;
                   const active = estado === option;
                   return (
                     <button
                       key={option}
                       type="button"
                       aria-pressed={active}
+                      disabled={isDateFuture && option === "completed"}
                       onClick={() => setEstado(option)}
-                      className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors disabled:opacity-50 ${
                         active
                           ? "border-transparent bg-primary/10 text-primary ring-1 ring-primary/25"
                           : "border-border bg-overlay text-subtle hover:text-foreground"
                       }`}
                     >
                       <Icon className="h-4 w-4" />
-                      {option}
+                      {option === "completed" ? "Completada" : "Pendiente"}
                     </button>
                   );
                 })}
@@ -369,6 +534,8 @@ export function TransferForm({
               <textarea
                 id="transfer-notes"
                 rows={3}
+                value={notas}
+                onChange={(event) => setNotas(event.target.value)}
                 placeholder="Contexto interno de la transferencia…"
                 className="w-full resize-none bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-faint"
               />
@@ -400,10 +567,20 @@ export function TransferForm({
           </button>
           <button
             type="submit"
-            className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
+            disabled={loading}
+            className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Check className="h-4 w-4" />
-            {programmed ? "Programar transferencia" : "Guardar transferencia"}
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Guardando…
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4" />
+                {programmed ? "Programar transferencia" : "Guardar transferencia"}
+              </>
+            )}
           </button>
         </div>
       </form>

@@ -14,6 +14,9 @@ type TimeInputProps = {
   id: string;
   required?: boolean;
   openDown?: boolean;
+  /** Valor controlado en formato HH:mm */
+  value?: string;
+  onValueChange?: (value: string) => void;
   defaultValue?: string;
 };
 
@@ -74,21 +77,35 @@ export function TimeInput({
   id,
   required = false,
   openDown = false,
+  value,
+  onValueChange,
   defaultValue,
 }: TimeInputProps) {
   const reduceMotion = useReducedMotion();
 
-  const [value, setValue] = useState(() =>
-    parseTime(defaultValue ?? "") ? (defaultValue as string) : ""
-  );
+  const initialDisplay = parseTime(value ?? defaultValue ?? "")
+    ? (value ?? defaultValue ?? "")
+    : "";
+
+  const [displayValue, setDisplayValue] = useState(initialDisplay);
   const [open, setOpen] = useState(false);
+  const lastEmittedRef = useRef(value ?? defaultValue ?? "");
 
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const hourRef = useRef<HTMLButtonElement>(null);
   const minuteRef = useRef<HTMLButtonElement>(null);
 
-  const selectedTime = parseTime(value);
+  const selectedTime = parseTime(displayValue);
+
+  // Sincroniza el display si el padre cambia el value (p. ej. reset del form).
+  useEffect(() => {
+    if (value === undefined) return;
+    if (value === lastEmittedRef.current) return;
+
+    lastEmittedRef.current = value;
+    setDisplayValue(parseTime(value) ? value : "");
+  }, [value]);
 
   // Cierra el selector cuando el usuario hace click fuera del componente.
   useEffect(() => {
@@ -116,14 +133,29 @@ export function TimeInput({
     hourRef.current?.focus({ preventScroll: true });
   }, [open]);
 
-  function updateValue(nextValue: string) {
-    setValue(nextValue);
+  function updateValue(nextDisplay: string) {
+    setDisplayValue(nextDisplay);
 
-    const isInvalid = nextValue !== "" && parseTime(nextValue) === null;
+    const parsed = parseTime(nextDisplay);
+    const isInvalid = nextDisplay !== "" && parsed === null;
 
     inputRef.current?.setCustomValidity(
       isInvalid ? "Introduce una hora válida con el formato hh:mm (24 horas)." : ""
     );
+
+    if (!onValueChange) return;
+
+    if (nextDisplay === "") {
+      lastEmittedRef.current = "";
+      onValueChange("");
+      return;
+    }
+
+    if (parsed) {
+      const committed = formatTime(parsed.hours, parsed.minutes);
+      lastEmittedRef.current = committed;
+      onValueChange(committed);
+    }
   }
 
   function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -235,7 +267,7 @@ export function TimeInput({
           inputMode="numeric"
           tabIndex={open ? -1 : undefined}
           required={required}
-          value={value}
+          value={displayValue}
           placeholder="hh:mm"
           onChange={handleInputChange}
           onKeyDown={handleInputKeyDown}

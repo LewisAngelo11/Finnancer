@@ -1,34 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { SubmitEventHandler, useEffect, useState, type SubmitEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   BookmarkPlus,
   CalendarDays,
   Check,
+  CheckCircle,
   CheckCircle2,
   Clock,
   CreditCard,
   DollarSign,
+  Loader2,
   MessageSquareText,
   PenLine,
   Tag,
   User,
   Wallet,
+  XCircle,
 } from "lucide-react";
 
 import { Select } from "../ui/select";
 import { DateInput } from "../ui/date-input";
 import { TimeInput } from "../ui/time-input";
+import { MoneyInput } from "../ui/money-input";
 
+import { type TransactionInput, createTransaction } from "@/lib/services/transactions";
 import { listContacts, type ContactRecord } from "@/lib/services/contacts";
 import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
 
 import { categoriaFromRecord, type Categoria } from "./category-form-dialog";
 import { TransactionScheduleSection } from "./transaction-schedule-section";
 import { categoriesOf, listCategories } from "@/lib/services/categories";
+import { isDateTimeInFuture } from "@/lib/utils/is-date-time-in-future";
 import { ApiError } from "@/lib/services/api";
+import toast from "react-hot-toast";
 
 const FORMAS_DE_PAGO = [
   { value: "cash", label: "Efectivo" },
@@ -84,7 +91,7 @@ const campos: Record<string, Campo> = {
     icon: DollarSign,
     type: "text",
     required: true,
-    placeholder: "0,00",
+    placeholder: "0.00",
     defaultOption: "",
   },
   fecha: {
@@ -157,6 +164,21 @@ function CampoInput({
       <div>
         <label htmlFor={campo.id} className={labelClasses}>
           {campo.label}
+          <AnimatePresence initial={false}>
+            {!campo.required ? (
+              <motion.span
+                key="opcional"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="normal-case text-faint"
+              >
+                {" "}
+                · opcional
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
         </label>
         <Select
           id={campo.id}
@@ -177,7 +199,12 @@ function CampoInput({
     return (
       <div>
         <label htmlFor={campo.id} className={labelClasses}>{campo.label}</label>
-        <DateInput id={campo.id} required={campo.required} />
+        <DateInput
+          id={campo.id}
+          required={campo.required}
+          value={value}
+          onValueChange={onChange}
+        />
       </div>
     );
   }
@@ -188,7 +215,12 @@ function CampoInput({
         <label htmlFor={campo.id} className={labelClasses}>
           {campo.label}
         </label>
-        <TimeInput id={campo.id} required={campo.required} />
+        <TimeInput 
+          id={campo.id}
+          required={campo.required}
+          value={value}
+          onValueChange={onChange}
+        />
       </div>
     );
   }
@@ -207,6 +239,8 @@ function CampoInput({
           inputMode={campo.type === "date" ? undefined : "decimal"}
           placeholder={campo.placeholder}
           className={inputClasses}
+          value={value}
+          onChange={(event) => onChange?.(event.target.value)}
         />
       </div>
     </div>
@@ -220,13 +254,23 @@ export function IncomeForm({
   onCancel?: () => void;
   onCreateFrequent?: () => void;
 }) {
-  const [estado, setEstado] = useState<"Cobrado" | "Pendiente">("Cobrado");
+  const [concepto, setConcepto] = useState("");
+  const [formaPago, setFormaPago] = useState<FormaPago>("cash");
+  const [monto, setMonto] = useState("");
+  const [fecha, setFecha] = useState("");
+  const [hora, setHora] = useState("");
+  const [estado, setEstado] = useState<"collected" | "pending">("collected");
+  const [cuentaId, setCuentaId] = useState("");
+  const [contactoId, setContactoId] = useState("");
+  const [categoriaId, setCategoriaId] = useState("");
+  const [notas, setNotas] = useState("");
+
   const [programmed, setProgrammed] = useState(false);
   const [clients, setClients] = useState<ContactRecord[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
-  const [formaPago, setFormaPago] = useState<FormaPago>("cash");
   const [categories, setCategories] = useState<Categoria[]>([]);
-  const [cuentaId, setCuentaId] = useState("");
+
+  const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
 
   const tiposCompatibles = CUENTAS_COMPATIBLES[formaPago];
@@ -254,6 +298,7 @@ export function IncomeForm({
 
     cuenta: {
       ...campos.cuenta,
+      required: estado === "collected",
       options: cuentasDisponibles.map(cuenta => ({
         value: cuenta.id,
         label: cuenta.name,
@@ -277,6 +322,68 @@ export function IncomeForm({
     }
   };
 
+  async function handlesubmit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    try {
+      setLoading(true);
+      setLoadError("");
+
+      const formData = new FormData(event.currentTarget);
+      const incomeDate = formData.get("income-date");
+      const incomeTime = formData.get("income-time");
+
+      if (typeof incomeDate !== "string" || typeof incomeTime !== "string") {
+        setLoadError("Fecha y hora son requeridos.");
+        return;
+      }
+
+      const montoSinFormato = monto.replace(/[^\d.]/g, "");
+      const accountIdFormat = cuentaId.trim() === "" ? null : cuentaId;
+      const contactIdFormat = contactoId.trim() === "" ? null : contactoId;
+      const categoryIdFormat = categoriaId.trim() === "" ? null : categoriaId;
+
+      const body: TransactionInput = {
+        type: "income",
+        concept: concepto,
+        payment_method: formaPago,
+        amount: Number(montoSinFormato),
+        date: incomeDate,
+        time: incomeTime,
+        to_account_id: accountIdFormat,
+        contact_id: contactIdFormat,
+        category_id: categoryIdFormat,
+        status: estado,
+        notes: notas
+      };
+
+      await createTransaction(body);
+      toast.success("¡Transacción creada con éxito!", {
+        icon: <CheckCircle className="h-5 w-5 text-primary" />,
+      });
+
+      setConcepto("");
+      setFormaPago("cash");
+      setMonto("");
+      setEstado("collected");
+      setCuentaId("");
+      setContactoId("");
+      setCategoriaId("");
+      setNotas("");
+      setProgrammed(false);
+
+      onCancel?.();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        toast.error(error.message, {
+          icon: <XCircle className="h-5 w-5 text-red-400" />,
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
   const fetchAllData = async () => {
     try {
       const contactos = await listContacts();
@@ -299,6 +406,14 @@ export function IncomeForm({
     }
   }
 
+  const isDateFuture = isDateTimeInFuture(fecha, hora);
+
+  useEffect(() => {
+    if (isDateFuture && estado !== "pending") {
+      setEstado("pending");
+    }
+  }, [isDateFuture, estado]);
+  
   useEffect(() => {
     fetchAllData();
   }, []);
@@ -338,11 +453,15 @@ export function IncomeForm({
       </div>
 
       <form
-        onSubmit={(event) => event.preventDefault()}
+        onSubmit={handlesubmit}
         className="mt-8 rounded-2xl border border-border bg-surface p-6 sm:p-8"
       >
         <div className="space-y-5">
-          <CampoInput campo={camposFormulario.concepto} />
+          <CampoInput
+            campo={camposFormulario.concepto}
+            value={concepto}
+            onChange={setConcepto}
+          />
 
           <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
             <CampoInput
@@ -353,70 +472,80 @@ export function IncomeForm({
                 setCuentaId("");
               }}
             />
-            <CampoInput campo={camposFormulario.monto} />
-            <CampoInput campo={camposFormulario.fecha} />
+            <div>
+              <label htmlFor={camposFormulario.monto.id} className={labelClasses}>
+                {camposFormulario.monto.label}
+              </label>
+              <div className={fieldClasses}>
+                <DollarSign className="h-4 w-4 shrink-0 text-subtle" />
+                <MoneyInput
+                  id={camposFormulario.monto.id}
+                  required={camposFormulario.monto.required}
+                  value={monto}
+                  onChange={setMonto}
+                  placeholder={camposFormulario.monto.placeholder}
+                  className={`${inputClasses} tabular-nums`}
+                />
+              </div>
+            </div>
+            <CampoInput
+              campo={camposFormulario.fecha}
+              value={fecha}
+              onChange={setFecha}
+            />
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
             <div className="md:order-last">
-              <CampoInput campo={camposFormulario.hora} />
+              <CampoInput
+                campo={camposFormulario.hora}
+                value={hora}
+                onChange={setHora}
+              />
             </div>
             <div className="md:col-span-2">
-              <CampoInput campo={camposFormulario.cliente} />
+              <CampoInput
+                campo={camposFormulario.cliente}
+                value={contactoId}
+                onChange={setContactoId}
+              />
             </div>
           </div>
 
           <div className="grid gap-5 sm:grid-cols-2">
-            <CampoInput campo={camposFormulario.categoria} />
-            <AnimatePresence initial={false}>
-              {estado === "Cobrado" ? (
-                <motion.div
-                  key="cuenta"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                >
-                  <CampoInput
-                    campo={camposFormulario.cuenta}
-                    value={cuentaId}
-                    onChange={setCuentaId}
-                  />
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="sin-cuenta"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="self-end"
-                >
-                  <p className="rounded-xl border border-border bg-overlay px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-                    Este ingreso aún no ha llegado a una cuenta. La cuenta se
-                    asignará cuando se registre como cobrado.
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            <CampoInput
+              campo={camposFormulario.categoria}
+              value={categoriaId}
+              onChange={setCategoriaId}
+            />
+            <CampoInput
+              campo={camposFormulario.cuenta}
+              value={cuentaId}
+              onChange={setCuentaId}
+            />
           </div>
 
           <div className="flex w-full flex-col justify-end">
             <span className={labelClasses}>Estado</span>
             <div className="grid max-w-md grid-cols-2 gap-2">
-              {(["Cobrado", "Pendiente"] as const).map((option) => {
-                const Icon = option === "Cobrado" ? CheckCircle2 : Clock;
+              {(["collected", "pending"] as const).map((option) => {
+                const Icon = option === "collected" ? CheckCircle2 : Clock;
                 const active = estado === option;
                 return (
                   <button
                     key={option}
                     type="button"
                     aria-pressed={active}
+                    disabled={isDateFuture}
                     onClick={() => setEstado(option)}
-                    className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
+                    className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors disabled:opacity-50 ${
                       active
                         ? "border-transparent bg-primary/10 text-primary ring-1 ring-primary/25"
                         : "border-border bg-overlay text-subtle hover:text-foreground"
                     }`}
                   >
                     <Icon className="h-4 w-4" />
-                    {option}
+                    {option === "collected" ? "Cobrado" : "Pendiente"}
                   </button>
                 );
               })}
@@ -438,6 +567,8 @@ export function IncomeForm({
               <MessageSquareText className="mt-3.5 h-4 w-4 shrink-0 text-subtle" />
               <textarea
                 id="income-notes"
+                value={notas}
+                onChange={(e) => setNotas(e.target.value)}
                 rows={3}
                 placeholder="Notas adicionales sobre este ingreso…"
                 className="w-full resize-none bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-faint"
@@ -456,10 +587,20 @@ export function IncomeForm({
           </button>
           <button
             type="submit"
-            className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
+            disabled={loading}
+            className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Check className="h-4 w-4" />
-            {programmed ? "Programar ingreso" : "Registrar ingreso"}
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Registrando…
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4" />
+                {programmed ? "Programar ingreso" : "Registrar ingreso"}
+              </>
+            )}
           </button>
         </div>
       </form>

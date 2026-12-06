@@ -18,6 +18,8 @@ type DateInputProps = {
   id: string;
   required?: boolean;
   openDown?: boolean;
+  value?: string;
+  onValueChange?: (value: string) => void;
   defaultValue?: string;
 };
 
@@ -110,20 +112,23 @@ export function DateInput({
   id,
   required = false,
   openDown = false,
+  value,
+  onValueChange,
   defaultValue,
 }: DateInputProps) {
   const reduceMotion = useReducedMotion();
-  const initialValue = isoToDisplay(defaultValue);
+  const initialDisplay = isoToDisplay(value ?? defaultValue);
 
-  const [value, setValue] = useState(initialValue);
+  const [displayValue, setDisplayValue] = useState(initialDisplay);
   const [open, setOpen] = useState(false);
-  const [cursor, setCursor] = useState(() => parseDate(initialValue) ?? new Date());
+  const [cursor, setCursor] = useState(() => parseDate(initialDisplay) ?? new Date());
+  const lastEmittedRef = useRef(value ?? defaultValue ?? "");
 
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dayButtonRef = useRef<HTMLButtonElement>(null);
 
-  const selectedDate = parseDate(value);
+  const selectedDate = parseDate(displayValue);
 
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
@@ -131,6 +136,15 @@ export function DateInput({
   const daysInMonth = getDaysInMonth(year, month);
   const monthOffset = getMonthOffset(year, month);
   const monthTitle = getMonthTitle(cursor);
+
+  // Sincroniza el display si el padre cambia el value (p. ej. reset del form).
+  useEffect(() => {
+    if (value === undefined) return;
+    if (value === lastEmittedRef.current) return;
+    console.log("sync desde padre", value);
+    lastEmittedRef.current = value;
+    setDisplayValue(isoToDisplay(value));
+  }, [value]);
 
   // Cierra el calendario cuando el usuario hace click fuera del componente.
   useEffect(() => {
@@ -165,17 +179,31 @@ export function DateInput({
     dayButtonRef.current?.focus();
   }, [open, cursor]);
 
-  function updateValue(nextValue: string) {
-    setValue(nextValue);
+  function updateValue(nextDisplay: string) {
+    setDisplayValue(nextDisplay);
 
-    const isInvalid =
-      nextValue !== "" && parseDate(nextValue) === null;
+    const parsed = parseDate(nextDisplay);
+    const isInvalid = nextDisplay !== "" && parsed === null;
 
     inputRef.current?.setCustomValidity(
       isInvalid
         ? "Introduce una fecha válida con el formato dd/mm/aaaa."
         : ""
     );
+
+    if (!onValueChange) return;
+
+    if (nextDisplay === "") {
+      lastEmittedRef.current = "";
+      onValueChange("");
+      return;
+    }
+
+    if (parsed) {
+      const iso = formatDateForForm(parsed);
+      lastEmittedRef.current = iso;
+      onValueChange(iso);
+    }
   }
 
   function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -354,7 +382,7 @@ export function DateInput({
           inputMode="numeric"
           tabIndex={open ? -1 : undefined}
           required={required}
-          value={value}
+          value={displayValue}
           placeholder="dd/mm/aaaa"
           aria-describedby={`${id}-hint`}
           onChange={handleInputChange}

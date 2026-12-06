@@ -2,14 +2,14 @@
 
 import {
   ArrowUpRight,
+  ArrowDownLeft,
+  ChartNoAxesColumn,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   Plus,
   Search,
-  TrendingUp,
-  Wallet,
 } from "lucide-react";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -32,22 +32,25 @@ import { formatDateTime } from "@/lib/utils/format-date";
 
 let stats = [
   {
-    label: "Ingresos este mes",
+    label: "Ingresos cobrados",
     value: "",
-    note: "",
-    icon: TrendingUp,
+    note: "vs. periodo anterior",
+    icon: ArrowDownLeft,
+    income: true
   },
   {
-    label: "Ingresos este año",
+    label: "Ingresos pendientes",
     value: "",
-    note: "",
-    icon: ArrowUpRight,
+    note: "n cobros pendientes",
+    icon: Clock,
+    income: false
   },
   {
-    label: "Promedio mensual",
+    label: "Ingreso promedio",
     value: "",
-    note: "",
-    icon: Wallet,
+    note: "n ingresos cobrados",
+    icon: ChartNoAxesColumn,
+    income: false
   },
 ];
 
@@ -106,9 +109,6 @@ function IncomesTableSkeleton() {
       {Array.from({ length: 5 }, (_, index) => (
         <tr key={index}>
           <td className="px-5 py-3.5">
-            <Skeleton width={132} height={14} />
-          </td>
-          <td className="px-5 py-3.5">
             <div className="flex items-center gap-3">
               <Skeleton width={36} height={36} radius={12} />
               <Skeleton width={148} height={14} />
@@ -127,6 +127,9 @@ function IncomesTableSkeleton() {
             <div className="flex justify-end">
               <Skeleton width={72} height={14} />
             </div>
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={132} height={14} />
           </td>
           <td className="px-3 py-3.5">
             <Skeleton width={32} height={32} radius={8} />
@@ -283,9 +286,25 @@ export function IncomeView({
     setCategoryDialog({ mode: "ver", categoria });
   }
 
-  // Obtener el ingreso mensual
-  const ingresoMensual = transactions.reduce((acc, income) => acc + income.amount, 0);
-  stats[0].value = `$${ingresoMensual.toLocaleString("es-MX")}`;
+  // Obtener los ingresos cobrados
+  const ingresosCobrados = transactions
+    .filter((income) => income.status === "collected")
+    .reduce((acc, income) => acc + income.amount, 0);
+
+  const ingresosPendientes = transactions
+    .filter((income) => income.status === "pending")
+    .reduce((acc, income) => acc + income.amount, 0);
+
+  const transactionsCollected = transactions.filter((income) => income.status === "collected");
+  const ingresosPromedio = ingresosCobrados / transactionsCollected.length;
+  const ingresosPromedioFormat = !isNaN(ingresosPromedio) ? ingresosPromedio : 0;
+
+  stats[0].value = `$${ingresosCobrados.toLocaleString("es-MX")}`;
+  stats[0].note = "vs. periodo anterior";
+  stats[1].value = `$${ingresosPendientes.toLocaleString("es-MX")}`;
+  stats[1].note = `${transactions.filter((income) => income.status === "pending").length} cobros pendientes`;
+  stats[2].value = `$${ingresosPromedioFormat.toLocaleString("es-MX")}`;
+  stats[2].note = `${transactionsCollected.length} ingresos cobrados`;
 
   return (
     <>
@@ -328,8 +347,8 @@ export function IncomeView({
             key={stat.label}
             className="rounded-2xl border border-border bg-overlay-soft p-5"
           >
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <stat.icon className="h-4 w-4 text-primary" />
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <stat.icon className={`h-5 w-5 ${ stat.income ? "text-primary" : "text-subtitle" }`} />
               {stat.label}
             </p>
             <AnimatePresence mode="wait" initial={false}>
@@ -410,7 +429,7 @@ export function IncomeView({
             <div className="max-w-full overflow-x-auto">
               <table className="w-full min-w-0 text-left text-sm">
                 <thead>
-                  <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">
+                  <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
                     <th className="px-5 py-3 font-medium">Concepto</th>
                     <th className="px-5 py-3 font-medium">Categoría</th>
                     <th className="px-5 py-3 font-medium">Cuenta</th>
@@ -434,24 +453,25 @@ export function IncomeView({
                             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                               <ArrowUpRight className="h-4 w-4" />
                             </span>
-                            <span className="whitespace-nowrap font-medium text-foreground">
+                            <span className="whitespace-nowrap font-medium text-[12px] text-foreground">
                               {transaction.concept}
                             </span>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
                           {transaction.category?.name}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                          {transaction.to_account?.name}
+                        <td className={`whitespace-nowrap text-[11px] px-5 py-3.5 ${transaction.to_account?.name ? "text-muted-foreground" : "text-subtle/60" }`}>
+                          {!transaction.to_account?.name ? "Sin cuenta asignada" : transaction.to_account?.name}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5">
+                        <td className="whitespace-nowrap text-[11px] px-5 py-3.5">
                           <EstadoBadge estado={transaction.status} />
                         </td>
                         <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-primary">
                           ${transaction.amount.toLocaleString("es-MX")}
+                          <p className="text-[10px] text-muted-foreground">MXN</p>
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
                           {formatDateTime(transaction.occurred_at)}
                         </td>
                         <td className="px-3 py-3.5">

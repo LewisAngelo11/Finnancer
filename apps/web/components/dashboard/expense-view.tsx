@@ -2,14 +2,14 @@
 
 import {
   ArrowDownRight,
+  ArrowUpRight,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   Plus,
   Search,
-  TrendingDown,
-  Wallet,
+  ChartPie,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Select } from "../ui/select";
@@ -31,22 +31,28 @@ import { formatDateTime } from "@/lib/utils/format-date";
 
 const stats = [
   {
-    label: "Gastos este mes",
+    label: "Gastos pagados",
     value: "",
-    note: "",
-    icon: TrendingDown,
+    note: "↓ 8.2% vs. periodo anterior",
+    icon: ArrowUpRight,
+    barprogres: false,
+    expense: true
   },
   {
-    label: "Gastos este año",
+    label: "Gastos pendientes",
     value: "",
-    note: "",
-    icon: ArrowDownRight,
+    note: "5 pagos pendientes",
+    icon: Clock,
+    barprogres: false,
+    expense: false
   },
   {
-    label: "Promedio mensual",
+    label: "Mayor categoría de gasto",
     value: "",
     note: "",
-    icon: Wallet,
+    icon: ChartPie,
+    barprogres: true,
+    expense: false
   },
 ];
 
@@ -106,9 +112,6 @@ function ExpensesTableSkeleton() {
       {Array.from({ length: 5 }, (_, index) => (
         <tr key={index}>
           <td className="px-5 py-3.5">
-            <Skeleton width={132} height={14} />
-          </td>
-          <td className="px-5 py-3.5">
             <div className="flex items-center gap-3">
               <Skeleton width={36} height={36} radius={12} />
               <Skeleton width={148} height={14} />
@@ -127,6 +130,9 @@ function ExpensesTableSkeleton() {
             <div className="flex justify-end">
               <Skeleton width={72} height={14} />
             </div>
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={132} height={14} />
           </td>
           <td className="px-3 py-3.5">
             <Skeleton width={32} height={32} radius={8} />
@@ -283,8 +289,47 @@ export function ExpenseView({
     setCategoryDialog({ mode: "ver", categoria });
   }
 
-  const gastoMensual = transactions.reduce((acc, expense) => acc + expense.amount, 0);
-  stats[0].value = `$${gastoMensual.toLocaleString("es-MX")}`;
+  const gastoMensual = transactions.filter(expense => expense.status === "paid")
+    .reduce((acc, expense) => acc + expense.amount, 0);
+    
+  stats[0].value = `$${gastoMensual.toLocaleString("es-MX")}MXN`;
+
+  const gastoMensualPendiente = transactions.filter(expene => expene.status === "pending")
+  const totalGastoMensualPendiente = gastoMensualPendiente.reduce((acc, expense) => acc + expense.amount, 0);
+  
+  stats[1].value = `$${totalGastoMensualPendiente.toLocaleString("es-MX")}MXN`;
+  stats[1].note = `${gastoMensualPendiente.length} pagos pendientes`;
+
+  const gastosPagados = transactions.filter(expense => expense.status === "paid");
+  const gastosPorCategoria = gastosPagados.reduce<Record<string, number>>(
+    (acc, element) => {
+      const key = element.category?.name;
+      if (!key) return acc;
+
+      if (acc[key]) {
+        acc[key] += element.amount;
+      } else {
+        acc[key] = element.amount ;
+      }
+
+      return acc;
+    },
+    {}
+  );
+
+  const categoriaMasGasto = Object.entries(gastosPorCategoria)
+  .sort((a, b) => b[1] - a[1])[0];
+
+  const nombreCategoríaMasGasto = categoriaMasGasto ? categoriaMasGasto[0] : "";
+  const valorCategoriaMasGasto = categoriaMasGasto ? categoriaMasGasto[1] : 0;
+
+  const porcentajeMasGasto =
+  categoriaMasGasto && gastoMensual > 0
+    ? Number(((categoriaMasGasto[1] / gastoMensual) * 100).toFixed(1))
+    : 0;
+
+  stats[2].value = `${nombreCategoríaMasGasto}`
+  stats[2].note = `$${valorCategoriaMasGasto} · ${porcentajeMasGasto}% del total`
 
   return (
     <>
@@ -327,8 +372,8 @@ export function ExpenseView({
             key={stat.label}
             className="rounded-2xl border border-border bg-overlay-soft p-5"
           >
-            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-              <stat.icon className="h-4 w-4 text-primary" />
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <stat.icon className={`h-5 w-5 ${ stat.expense ? "text-red-400" : "text-foreground/60" }`} />
               {stat.label}
             </p>
             <AnimatePresence mode="wait" initial={false}>
@@ -353,11 +398,20 @@ export function ExpenseView({
                   transition={fade}
                 >
                   <p className="mt-2 font-display text-2xl font-bold tracking-tight">
-                    {stat.value === "" ? "$0" : stat.value} MXN
+                    {stat.value === "" ? "Sin registro" : stat.value}
                   </p>
                   <p className="mt-1 text-xs font-medium text-subtle">
                     {stat.note === "" ? "Sin registro" : stat.note}
                   </p>
+                    {stat.barprogres && (
+                      <div className="mt-2 flex w-full h-1 bg-muted-foreground/20 rounded-3xl">
+                        <span
+                          className="flex h-1 bg-red-400 rounded-3xl"
+                          style={{ width: `${porcentajeMasGasto}%` }}
+                        />
+                      </div>
+                    )}
+                  
                 </motion.div>
               )}
             </AnimatePresence>
@@ -409,7 +463,7 @@ export function ExpenseView({
         <div className="max-w-full overflow-x-auto">
           <table className="w-full min-w-0 text-left text-sm">
             <thead>
-              <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">
+              <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
                 <th className="px-5 py-3 font-medium">Concepto</th>
                 <th className="px-5 py-3 font-medium">Categoría</th>
                 <th className="px-5 py-3 font-medium">Cuenta</th>
@@ -433,24 +487,25 @@ export function ExpenseView({
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                         <ArrowDownRight className="h-4 w-4" />
                       </span>
-                      <span className="whitespace-nowrap font-medium text-foreground">
+                      <span className="whitespace-nowrap font-medium text-[12px] text-foreground">
                         {transaction.concept}
                       </span>
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                  <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
                     {transaction.category?.name}
                   </td>
-                  <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
-                    {transaction.from_account?.name}
+                  <td className={`whitespace-nowrap px-5 py-3.5 text-[11px] ${transaction.from_account?.name ? "text-muted-foreground" : "text-subtle/60" }`}>
+                    {!transaction.from_account?.name ? "Sin cuenta asignada" : transaction.from_account?.name}
                   </td>
-                  <td className="whitespace-nowrap px-5 py-3.5">
+                  <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
                     <EstadoBadge estado={transaction.status} />
                   </td>
                   <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-foreground">
-                    ${transaction.amount}
+                    ${transaction.amount.toLocaleString("es-MX")}
+                    <p className="text-[10px] text-muted-foreground">MXN</p>
                   </td>
-                  <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                  <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
                     {formatDateTime(transaction.occurred_at)}
                   </td>
                   <td className="px-3 py-3.5">

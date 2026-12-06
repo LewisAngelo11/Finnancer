@@ -2,11 +2,14 @@
 
 import {
     ArrowRight,
+    ArrowLeftRight,
     ArrowRightLeft,
     CheckCircle2,
     ChevronLeft,
     ChevronRight,
     Clock,
+    Landmark,
+    Wallet,
     Plus,
     Search,
 } from "lucide-react";
@@ -22,24 +25,24 @@ import { formatDateTime } from "@/lib/utils/format-date";
 
 const stats = [
     {
-        label: "Total movilizado este mes",
+        label: "Capital transferido",
         value: "",
-        note: "",
-        icon: ArrowRightLeft,
+        note: "8 transferencias realizadas",
+        icon: ArrowLeftRight,
         money: true,
     },
     {
-        label: "Transferencias completadas",
+        label: "Principal cuenta de origen",
         value: "",
-        note: "",
-        icon: CheckCircle2,
+        note: "$9,500 transferidos",
+        icon: Landmark,
         money: false,
     },
     {
-        label: "Por confirmar",
+        label: "Principal cuenta de destino",
         value: "",
-        note: "",
-        icon: Clock,
+        note: "$7,000 recibidos",
+        icon: Wallet,
         money: false,
     },
 ];
@@ -61,12 +64,33 @@ const CUENTAS = [
     "Cuenta de nómina",
 ];
 
+function obtenerMontosTotales(tipoCuenta: string, transferenciasArray: TransactionRecord[]) {
+    return transferenciasArray.reduce<Record<string, number>>(
+        (acc, element) => {
+            const key = tipoCuenta === "from_account" 
+                ? element.from_account?.name
+                : element.to_account?.name
+
+            if (!key) return acc;
+
+            if(acc[key]) {
+                acc[key] += element.amount
+            } else {
+                acc[key] = element.amount
+            }
+
+            return acc;
+        },
+        {}
+    );
+}
+
 function EstadoBadge({ estado }: { estado: TransactionRecord["status"] }) {
     const completado = estado === "completed";
     const Icon = completado ? CheckCircle2 : Clock;
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium ${
                 completado
                     ? "bg-primary/10 text-primary ring-1 ring-primary/25"
                     : "bg-overlay-strong text-muted-foreground"
@@ -86,7 +110,7 @@ function CuentaCell({
     variant: "origen" | "destino";
 }) {
     return (
-        <span className="inline-flex items-center gap-2 text-muted-foreground">
+        <span className="inline-flex items-center gap-2 text-[11px] text-muted-foreground">
             <span
                 className={`h-2 w-2 shrink-0 rounded-full ${
                     variant === "origen"
@@ -210,9 +234,34 @@ export function TransferView({
     }, []);
 
     const totalMovilizado = transactions.reduce((acc, transfer) => acc + transfer.amount, 0);
+    const totalTransferenciasCompletadas = transactions.filter((transfer) => transfer.status === "completed").length
+
     stats[0].value = `$${totalMovilizado.toLocaleString("es-MX")}`;
-    stats[1].value = String(transactions.filter((transfer) => transfer.status === "completed").length);
-    stats[2].value = String(transactions.filter((transfer) => transfer.status === "pending").length);
+    stats[0].note = `${totalTransferenciasCompletadas === 1 
+        ? `${totalTransferenciasCompletadas} transferencia realizada`
+        : `${totalTransferenciasCompletadas} transferencias realizada`}`;
+
+    const transferenciasCompletadas = transactions.filter(transfer => transfer.status === "completed");
+
+    const transferenciasOrigenMayorMonto = obtenerMontosTotales("from_account", transferenciasCompletadas);
+    const cuentaOrigenMayorMonto = Object.entries(transferenciasOrigenMayorMonto)
+        .sort((a, b) => b[1] - a[1])[0];
+
+    const nombreCuentaOrigenMayor = cuentaOrigenMayorMonto ? cuentaOrigenMayorMonto[0] : "";
+    const montoCuentaOrigenMayor = cuentaOrigenMayorMonto ? cuentaOrigenMayorMonto[1] : "";
+
+    stats[1].value = String(nombreCuentaOrigenMayor);
+    stats[1].note = `$${montoCuentaOrigenMayor.toLocaleString("es-MX")} transferidos`;
+
+    const transferenciasDestinoMayorMonto = obtenerMontosTotales("to_account", transferenciasCompletadas);
+    const cuentaDestinoMayorMonto = Object.entries(transferenciasDestinoMayorMonto)
+        .sort((a, b) => b[1] - a[1])[0];
+
+    const nombreCuentaDestinoMayor = cuentaDestinoMayorMonto ? cuentaDestinoMayorMonto[0] : "";
+    const montoCuentaDestinoMayor = cuentaDestinoMayorMonto ? cuentaDestinoMayorMonto[1] : "";
+
+    stats[2].value = String(nombreCuentaDestinoMayor);
+    stats[2].note = `$${montoCuentaDestinoMayor.toLocaleString("es-MX")} recibidos`;
 
     return (
         <>
@@ -247,8 +296,8 @@ export function TransferView({
                         key={stat.label}
                         className="rounded-2xl border border-border bg-overlay-soft p-5"
                     >
-                        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                            <stat.icon className="h-4 w-4 text-primary" />
+                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                            <stat.icon className="h-5 w-5 text-foreground/60" />
                             {stat.label}
                         </p>
                         <AnimatePresence mode="wait" initial={false}>
@@ -332,7 +381,7 @@ export function TransferView({
                 <div className="max-w-full overflow-x-auto">
                     <table className="w-full min-w-180 text-left text-sm">
                         <thead>
-                            <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">
+                            <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
                                 <th className="px-5 py-3 font-medium">Concepto</th>
                                 <th className="px-5 py-3 font-medium">Movimiento</th>
                                 <th className="px-5 py-3 font-medium">Estado</th>
@@ -355,7 +404,7 @@ export function TransferView({
                                             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                                                 <ArrowRightLeft className="h-4 w-4" />
                                             </span>
-                                            <span className="font-medium text-foreground">
+                                            <span className="font-medium text-foreground text-[12px]">
                                                 {transaction.concept}
                                             </span>
                                         </div>
@@ -380,9 +429,10 @@ export function TransferView({
                                         <EstadoBadge estado={transaction.status} />
                                     </td>
                                     <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold tabular-nums">
-                                        {transaction.amount}
+                                        ${transaction.amount.toLocaleString("es-MX")}
+                                        <p className="text-[10px]">MXN</p>
                                     </td>
-                                    <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                                    <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
                                         {formatDateTime(transaction.occurred_at)}
                                     </td>
                                     <td className="px-3 py-3.5">

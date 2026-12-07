@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { gsap } from "gsap";
-import { Eye, MoreHorizontal, Pencil, Trash2, type LucideIcon } from "lucide-react";
+import { MoreHorizontal, type LucideIcon } from "lucide-react";
 
 export type RowAction = {
   label: string;
@@ -11,13 +11,6 @@ export type RowAction = {
   onSelect?: () => void;
   danger?: boolean;
 };
-
-// Acciones de las filas de ingresos, gastos y transferencias.
-export const transactionActions: RowAction[] = [
-  { label: "Ver transacción", icon: Eye },
-  { label: "Editar", icon: Pencil },
-  { label: "Cancelar", icon: Trash2, danger: true },
-];
 
 const openDurationInSeconds = 0.22;
 const closeDurationInSeconds = 0.22;

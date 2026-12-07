@@ -10,14 +10,16 @@ import {
   Clock,
   Plus,
   Search,
+  Eye,
+  Pencil,
+  Trash2
 } from "lucide-react";
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Select } from "../ui/select";
 import { Skeleton } from "../ui/skeleton";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { RowActionsMenu, transactionActions } from "./row-actions-menu";
+import { RowActionsMenu } from "./row-actions-menu";
 import {
   CategoryFormDialog,
   categoriaFromRecord,
@@ -169,8 +171,10 @@ function FilterSelect({
 
 export function IncomeView({
   onNewIncome,
+  onViewTransaction,
 }: {
   onNewIncome?: () => void;
+  onViewTransaction?: (transaction: TransactionRecord) => void;
 }) {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -489,7 +493,11 @@ export function IncomeView({
                           <RowActionsMenu
                             buttonLabel={`Acciones de ${transaction.concept}`}
                             opensUp={index > 0 || transactions.length - 1 === index}
-                            actions={transactionActions}
+                            actions={[
+                              { label: "Ver transacción", icon: Eye, onSelect: () => onViewTransaction?.(transaction) },
+                              { label: "Editar", icon: Pencil },
+                              { label: "Cancelar", icon: Trash2, danger: true },
+                            ]}
                           />
                         </td>
                       </tr>

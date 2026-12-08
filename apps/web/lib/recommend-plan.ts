@@ -1,5 +1,5 @@
 export type Scope = "personal" | "negocio" | "ambas";
-export type Plan = "emprendedor" | "profesional";
+export type Plan = "personal" | "emprendedor" | "profesional";
 
 export type OnboardingAnswers = {
   scope: Scope;
@@ -11,7 +11,7 @@ const BUSINESS_SCORE = [0, 1, 2, 1];
 const TEAM_SCORE = [0, 1, 2, 3];
 
 export function recommendPlan(answers: OnboardingAnswers): Plan {
-  if (answers.scope === "personal") return "emprendedor";
+  if (answers.scope === "personal") return "personal";
 
   const scopeScore = answers.scope === "ambas" ? 2 : 1;
   const businessScore =
@@ -34,37 +34,58 @@ export const PLANS: Record<
     features: string[];
   }
 > = {
-  emprendedor: {
-    name: "Emprendedor",
+  personal: {
+    name: "Personal",
     price: "$0 MXN",
     period: "/mes",
-    description: "Para organizar tus finanzas o empezar con tu negocio.",
-    cta: "Empezar gratis con Emprendedor",
+    description:
+      "Para administrar tus finanzas o las de tu negocio de forma individual.",
+    cta: "Empezar gratis con Personal",
+    note: "Sin colaboradores · cambia de plan cuando crezcas",
+    features: [
+      "1 espacio financiero",
+      "Cuentas, contactos y transacciones",
+      "Transacciones frecuentes",
+      "Programaciones asistidas",
+      "Facturas y compromisos financieros",
+      "Conciliación bancaria básica",
+      "Dashboard y reportes básicos",
+    ],
+  },
+  emprendedor: {
+    name: "Emprendedor",
+    price: "$199 MXN",
+    period: "/mes",
+    description:
+      "Para freelancers y pequeños negocios que necesitan colaborar y automatizar.",
+    cta: "Continuar con Emprendedor",
     note: "",
     features: [
-      "Hasta 20 facturas mensuales",
-      "Conciliación manual y asistida",
-      // "Reporte de flujo de caja",
-      "2 Espacios Financieros",
-      "Hasta 5 invitados en total",
-      "Soporte por email",
+      "Todo lo esencial de Personal",
+      "Múltiples espacios financieros",
+      "Colaboración con tu equipo",
+      "Programaciones automáticas",
+      "Conciliación asistida avanzada",
+      "Reglas de conciliación personalizadas",
+      "Reportes intermedios y Excel",
     ],
   },
   profesional: {
     name: "Profesional",
-    price: "$699 MXN",
+    price: "$499 MXN",
     period: "/mes",
-    description: "Para negocios que necesitan más herramientas y automatización.",
-    cta: "Probar por 14 días gratis",
-    note: "Sin tarjeta de crédito · cancela cuando quieras",
+    description:
+      "Para empresas que necesitan control, automatización avanzada y contabilidad.",
+    cta: "Continuar con Profesional",
+    note: "Incluye contabilidad formal",
     features: [
-      "Facturas ilimitadas",
-      "Conciliación manual, asistida y automática",
-      "Automatizaciones avanzadas",
-      // "Declaraciones de impuestos",
-      "Hasta 5 Espacios Financieros",
-      "Hasta 15 invitados en total",
-      "Soporte prioritario",
+      "Todo lo incluido en Emprendedor",
+      "Mayor capacidad de espacios y colaboradores",
+      "Conciliación bancaria automática",
+      "Reglas avanzadas de conciliación",
+      "Dashboard y reportes avanzados",
+      "Contabilidad formal",
+      "Análisis financiero más profundo",
     ],
   },
 };

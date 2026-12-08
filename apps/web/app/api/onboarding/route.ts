@@ -36,7 +36,7 @@ function isIndex(value: unknown, options: readonly unknown[]): value is number {
 }
 
 function isPlan(value: unknown): value is Plan {
-  return value === "emprendedor" || value === "profesional";
+  return value === "personal" || value === "emprendedor" || value === "profesional";
 }
 
 function isScope(value: unknown): value is Scope {

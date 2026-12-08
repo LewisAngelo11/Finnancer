@@ -42,18 +42,25 @@ export const docGroups: DocGroup[] = [
         slug: "planes",
         title: "Resumen de planes",
         description:
-          "Elige el plan según lo que necesitas organizar o el tamaño de tu negocio.",
+          "Tres planes Freemium: Personal, Emprendedor y Profesional. Elige según colaboración, automatización y profundidad de análisis.",
+      },
+      {
+        slug: "planes/personal",
+        title: "Personal",
+        description:
+          "Gratis. Gestión financiera individual completa para tus finanzas o tu negocio.",
       },
       {
         slug: "planes/emprendedor",
         title: "Emprendedor",
-        description: "Para organizar tus finanzas o empezar con tu negocio.",
+        description:
+          "Para freelancers y pequeños negocios que necesitan colaborar y automatizar.",
       },
       {
         slug: "planes/profesional",
         title: "Profesional",
         description:
-          "Para negocios que necesitan más herramientas y automatización.",
+          "Para empresas en crecimiento que necesitan control, automatización avanzada y contabilidad.",
       },
     ],
   },

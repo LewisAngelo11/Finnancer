@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import type { DocBlock } from "../docs-content";
+import { PlanCompareTable } from "./plan-compare-table";
 
 /** Página de sección: con contenido real o como "Próximamente". */
 export function DocPage({
@@ -41,6 +42,7 @@ export function DocPage({
                   ))}
                 </ul>
               )}
+              {block.compare ? <PlanCompareTable data={block.compare} /> : null}
             </section>
           ))}
         </div>

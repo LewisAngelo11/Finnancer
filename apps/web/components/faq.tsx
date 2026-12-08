@@ -20,14 +20,14 @@ const faqs = [
       "Sí. Contamos con API abierta e integraciones nativas con bancos, pasarelas de pago, CRM y ERPs. También puedes conectar tus herramientas a medida a través de webhooks.",
   },
   {
-    question: "¿Ofrecen un período de prueba?",
+    question: "¿Ofrecen un plan gratis o un período de prueba?",
     answer:
-      "El plan Emprendedor es gratis para siempre. El plan Profesional incluye 14 días de prueba sin tarjeta de crédito para que evalúes todo el software sin compromiso.",
+      "Sí. El plan Personal es gratis para siempre y te permite administrar tus finanzas o tu negocio de forma individual. Si necesitas colaboración, automatización o contabilidad, puedes pasar a Emprendedor o Profesional cuando lo requieras.",
   },
   {
-    question: "¿Qué soporte técnico incluyen los planes de pago?",
+    question: "¿Qué diferencia a los planes de pago?",
     answer:
-      "El plan Profesional incluye soporte prioritario por chat y email. El plan Empresa cuenta con un gestor de cuenta dedicado y tiempos de respuesta garantizados por SLA.",
+      "Emprendedor suma colaboración, programaciones automáticas, conciliación asistida avanzada y reportes con Excel. Profesional amplía la capacidad del equipo, añade conciliación automática, análisis más profundo y contabilidad formal.",
   },
 ];
 

@@ -696,26 +696,43 @@ export function Onboarding() {
 
               <div className="mt-6 text-center">
                 {recommended === "profesional" ? (
+                  <button
+                    type="button"
+                    disabled={finalizing}
+                    onClick={() => goToFinancialSpace("emprendedor")}
+                    className="mt-3 text-sm text-neutral-500 transition-colors hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    No gracias, continuar en el plan Emprendedor
+                  </button>
+                ) : recommended === "emprendedor" ? (
                   <>
                     <button
                       type="button"
                       disabled={finalizing}
-                      onClick={() => goToFinancialSpace("emprendedor")}
+                      onClick={() => goToFinancialSpace("personal")}
+                      className="mt-3 block w-full text-sm text-neutral-500 transition-colors hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Prefiero empezar gratis con Personal
+                    </button>
+                    <button
+                      type="button"
+                      disabled={finalizing}
+                      onClick={() => goToFinancialSpace("profesional")}
                       className="mt-3 text-sm text-neutral-500 transition-colors hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      No gracias, continuar en el plan Emprendedor
+                      Mejor elijo Profesional
                     </button>
                   </>
-                ) : <>
-                <button
-                  type="button"
-                  disabled={finalizing}
-                  onClick={() => goToFinancialSpace("profesional")}
-                  className="mt-3 text-sm text-neutral-500 transition-colors hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Probar Profesional por 14 días gratis.
-                </button>
-                </>}
+                ) : (
+                  <button
+                    type="button"
+                    disabled={finalizing}
+                    onClick={() => goToFinancialSpace("emprendedor")}
+                    className="mt-3 text-sm text-neutral-500 transition-colors hover:text-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Prefiero Emprendedor para colaborar y automatizar
+                  </button>
+                )}
               </div>
             </motion.div>
           ) : contentStep === 3 && selectedPlan ? (
@@ -764,7 +781,11 @@ export function Onboarding() {
                       Plan {PLANS[selectedPlan].name}
                     </p>
                     <p className="mt-1 text-sm leading-5 text-neutral-500">
-                      Este plan incluye hasta {selectedPlan === "profesional" ? 5 : 2} espacios financieros. Crearás el primero ahora y podrás agregar {selectedPlan === "profesional" ? 4 : 1} más desde la app.
+                      {selectedPlan === "personal"
+                        ? "Personal incluye 1 espacio financiero. Crearás el tuyo ahora; si más adelante necesitas varios, puedes cambiar de plan."
+                        : selectedPlan === "emprendedor"
+                          ? "Emprendedor permite varios espacios financieros. Crearás el primero ahora y podrás agregar más desde la app."
+                          : "Profesional ofrece mayor capacidad de espacios financieros. Crearás el primero ahora y podrás agregar más desde la app."}
                     </p>
                   </div>
                 </div>

@@ -3,6 +3,8 @@
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Bookmark,
+  CalendarClock,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -88,6 +90,17 @@ function EstadoBadge({ estado }: { estado: TransactionRecord["status"] }) {
   );
 }
 
+type ExpenseListTab = "transacciones" | "frecuentes" | "programados";
+
+const EXPENSE_LIST_TABS: {
+  id: ExpenseListTab;
+  label: string;
+}[] = [
+  { id: "transacciones", label: "Transacciones" },
+  { id: "frecuentes", label: "Frecuentes" },
+  { id: "programados", label: "Programados" },
+];
+
 function EmptyExpenses({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
@@ -106,6 +119,50 @@ function EmptyExpenses({ onAdd }: { onAdd: () => void }) {
         <Plus className="h-4 w-4" />
         Nuevo gasto
       </button>
+    </div>
+  );
+}
+
+
+function EmptyFrequentExpenses({ onAdd }: { onAdd?: () => void }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <Bookmark className="h-6 w-6" />
+      </span>
+      <h3 className="mt-5 font-display text-xl font-semibold">
+        No tienes gastos frecuentes
+      </h3>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-subtle">
+        Guarda plantillas de gastos habituales para registrarlos más rápido
+        la próxima vez.
+      </p>
+      <button
+        type="button"
+        onClick={onAdd}
+        disabled={!onAdd}
+        className="btn-glow mt-6 inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Plus className="h-4 w-4" />
+        Agregar frecuente
+      </button>
+    </div>
+  );
+}
+
+function EmptyScheduledExpenses() {
+  return (
+    <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <CalendarClock className="h-6 w-6" />
+      </span>
+      <h3 className="mt-5 font-display text-xl font-semibold">
+        No tienes gastos programados
+      </h3>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-subtle">
+        Programa gastos recurrentes para que Finnancer te avise o los
+        registre según tu plan.
+      </p>
     </div>
   );
 }
@@ -174,10 +231,12 @@ function FilterSelect({
 
 export function ExpenseView({
   onNewExpense,
+  onNewFrequent,
   onEditExpense,
   onViewTransaction,
 }: {
   onNewExpense?: () => void;
+  onNewFrequent?: () => void;
   onEditExpense?: (transaction: TransactionRecord) => void;
   onViewTransaction?: (transaction: TransactionRecord) => void;
 }) {
@@ -193,6 +252,7 @@ export function ExpenseView({
     categoria?: Categoria;
   } | null>(null);
 
+  const [listTab, setListTab] = useState<ExpenseListTab>("transacciones");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [accountsFilter, setAccountsFilter] = useState("");
@@ -379,7 +439,7 @@ export function ExpenseView({
         </div>
       </div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
         {stats.map((stat) => (
           <div
             key={stat.label}
@@ -433,11 +493,57 @@ export function ExpenseView({
       </div>
 
       <div
+        className="mt-8 grid grid-cols-3 gap-2 rounded-2xl border border-border bg-overlay p-1.5 sm:inline-grid sm:w-auto"
+        role="tablist"
+        aria-label="Vistas de gastos"
+      >
+        {EXPENSE_LIST_TABS.map((tab) => {
+          const active = listTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setListTab(tab.id)}
+              className={`rounded-xl px-3 py-2.5 text-sm font-medium transition-colors sm:px-5 ${
+                active
+                  ? "bg-primary/10 text-primary ring-1 ring-primary/25"
+                  : "text-subtle hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
         className="mt-6 min-w-0 max-w-full rounded-2xl border border-border bg-surface"
-        aria-busy={loadingTransactions}
+        aria-busy={listTab === "transacciones" && loadingTransactions}
       >
         <AnimatePresence mode="wait" initial={false}>
-        {!loadingTransactions && transactions.length === 0 ? (
+        {listTab === "frecuentes" ? (
+          <motion.div
+            key="frecuentes"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+          >
+            <EmptyFrequentExpenses onAdd={onNewFrequent} />
+          </motion.div>
+        ) : listTab === "programados" ? (
+          <motion.div
+            key="programados"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+          >
+            <EmptyScheduledExpenses />
+          </motion.div>
+        ) : !loadingTransactions && transactions.length === 0 ? (
           <motion.div
             key="empty"
             initial={{ opacity: 0 }}

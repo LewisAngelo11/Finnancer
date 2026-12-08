@@ -60,6 +60,7 @@ export function TransferPage() {
         >
           <TransferView
             onNewTransfer={openCreateForm}
+            onNewFrequent={() => setView("frecuente")}
             onEditTransfer={openEditForm}
             onViewTransaction={setViewingTransaction}
           />

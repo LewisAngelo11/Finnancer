@@ -60,6 +60,7 @@ export function ExpensesPage() {
         >
           <ExpenseView
             onNewExpense={openCreateForm}
+            onNewFrequent={() => setView("frecuente")}
             onEditExpense={openEditForm}
             onViewTransaction={setViewingTransaction}
           />

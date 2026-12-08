@@ -60,6 +60,7 @@ export function IncomesPage() {
         >
           <IncomeView
             onNewIncome={openCreateForm}
+            onNewFrequent={() => setView("frecuente")}
             onEditIncome={openEditForm}
             onViewTransaction={setViewingTransaction}
           />

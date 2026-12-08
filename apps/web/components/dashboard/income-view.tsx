@@ -3,6 +3,8 @@
 import {
   ArrowUpRight,
   ArrowDownLeft,
+  Bookmark,
+  CalendarClock,
   ChartNoAxesColumn,
   CheckCircle2,
   ChevronLeft,
@@ -83,6 +85,17 @@ function EstadoBadge({ estado }: { estado: TransactionRecord["status"] }) {
   );
 }
 
+type IncomeListTab = "transacciones" | "frecuentes" | "programados";
+
+const INCOME_LIST_TABS: {
+  id: IncomeListTab;
+  label: string;
+}[] = [
+  { id: "transacciones", label: "Transacciones" },
+  { id: "frecuentes", label: "Frecuentes" },
+  { id: "programados", label: "Programados" },
+];
+
 function EmptyIncomes({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
@@ -101,6 +114,49 @@ function EmptyIncomes({ onAdd }: { onAdd: () => void }) {
         <Plus className="h-4 w-4" />
         Nuevo ingreso
       </button>
+    </div>
+  );
+}
+
+function EmptyFrequentIncomes({ onAdd }: { onAdd?: () => void }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <Bookmark className="h-6 w-6" />
+      </span>
+      <h3 className="mt-5 font-display text-xl font-semibold">
+        No tienes ingresos frecuentes
+      </h3>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-subtle">
+        Guarda plantillas de ingresos habituales para registrarlos más rápido
+        la próxima vez.
+      </p>
+      <button
+        type="button"
+        onClick={onAdd}
+        disabled={!onAdd}
+        className="btn-glow mt-6 inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <Plus className="h-4 w-4" />
+        Agregar frecuente
+      </button>
+    </div>
+  );
+}
+
+function EmptyScheduledIncomes() {
+  return (
+    <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
+      <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <CalendarClock className="h-6 w-6" />
+      </span>
+      <h3 className="mt-5 font-display text-xl font-semibold">
+        No tienes ingresos programados
+      </h3>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-subtle">
+        Programa ingresos recurrentes para que Finnancer te avise o los
+        registre según tu plan.
+      </p>
     </div>
   );
 }
@@ -169,10 +225,12 @@ function FilterSelect({
 
 export function IncomeView({
   onNewIncome,
+  onNewFrequent,
   onEditIncome,
   onViewTransaction,
 }: {
   onNewIncome?: () => void;
+  onNewFrequent?: () => void;
   onEditIncome?: (transaction: TransactionRecord) => void;
   onViewTransaction?: (transaction: TransactionRecord) => void;
 }) {
@@ -188,6 +246,7 @@ export function IncomeView({
     categoria?: Categoria;
   } | null>(null);
 
+  const [listTab, setListTab] = useState<IncomeListTab>("transacciones");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [accountsFilter, setAccountsFilter] = useState("");
@@ -354,7 +413,7 @@ export function IncomeView({
         </div>
       </div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
+      <div className="mt-6 grid gap-4 sm:grid-cols-3">
         {stats.map((stat) => (
           <div
             key={stat.label}
@@ -399,166 +458,211 @@ export function IncomeView({
       </div>
 
       <div
+        className="mt-8 grid grid-cols-3 gap-2 rounded-2xl border border-border bg-overlay/60 p-1.5 sm:inline-grid sm:w-auto"
+        role="tablist"
+        aria-label="Vistas de ingresos"
+      >
+        {INCOME_LIST_TABS.map((tab) => {
+          const active = listTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setListTab(tab.id)}
+              className={`rounded-xl px-3 py-2 text-sm font-medium transition-colors sm:px-5 ${
+                active
+                  ? "bg-primary/10 text-primary ring-1 ring-primary/25"
+                  : "text-subtle hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
         className="mt-6 min-w-0 max-w-full rounded-2xl border border-border bg-surface"
-        aria-busy={loadingTransactions}
+        aria-busy={listTab === "transacciones" && loadingTransactions}
       >
         <AnimatePresence mode="wait" initial={false}>
-        {!loadingTransactions && transactions.length === 0 ? (
-          <motion.div
-            key="empty"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={fade}
-          >
-            <EmptyIncomes onAdd={onNewIncome ?? (() => {})} />
-          </motion.div>
-        ) : (
-          <motion.div
-            key={loadingTransactions ? "loading" : "ready"}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={fade}
-          >
-          {loadingTransactions ? (
-            <span className="sr-only">Cargando ingresos</span>
-          ) : null}
-            <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
-                <Search className="h-4 w-4 text-faint" />
-                <input
-                  placeholder="Buscar por concepto…"
-                  disabled={loadingTransactions}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
-                />
-              </label>
-              <div className="flex flex-wrap items-center gap-2">
-                <FilterSelect placeholder="Todas las categorías" options={categorias} onValueChange={setCategoryFilter} />
-                <FilterSelect placeholder="Todas las cuentas" options={cuentas} onValueChange={setAccountsFilter} />
-              </div>
-            </div>
-
-            <div className="max-w-full overflow-x-auto">
-              <table className="w-full min-w-0 text-left text-sm">
-                <thead>
-                  <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
-                    <th className="px-5 py-3 font-medium">Concepto</th>
-                    <th className="px-5 py-3 font-medium">Categoría</th>
-                    <th className="px-5 py-3 font-medium">Cuenta</th>
-                    <th className="px-5 py-3 font-medium">Estado</th>
-                    <th className="px-5 py-3 text-right font-medium">Monto</th>
-                    <th className="px-5 py-3 font-medium">Fecha y hora</th>
-                    <th className="px-3 py-3 font-medium">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {loadingTransactions ? (
-                    <IncomesTableSkeleton />
-                  ) : (
-                    paginatedTransactions.map((transaction, index) => (
-                      <tr
-                        key={transaction.id}
-                        className="transition-colors hover:bg-overlay-soft"
-                      >
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                              <ArrowUpRight className="h-4 w-4" />
-                            </span>
-                            <span className="whitespace-nowrap font-medium text-[12px] text-foreground">
-                              {transaction.concept}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                          {transaction.category?.name}
-                        </td>
-                        <td className={`whitespace-nowrap text-[11px] px-5 py-3.5 ${transaction.to_account?.name ? "text-muted-foreground" : "text-subtle/60" }`}>
-                          {!transaction.to_account?.name ? "Sin cuenta asignada" : transaction.to_account?.name}
-                        </td>
-                        <td className="whitespace-nowrap text-[11px] px-5 py-3.5">
-                          <EstadoBadge estado={transaction.status} />
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-primary">
-                          ${transaction.amount.toLocaleString("es-MX")}
-                          <p className="text-[10px] text-muted-foreground">MXN</p>
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                          {formatDateTime(transaction.occurred_at)}
-                        </td>
-                        <td className="px-3 py-3.5">
-                          <RowActionsMenu
-                            buttonLabel={`Acciones de ${transaction.concept}`}
-                            opensUp={index > 0 || transactions.length - 1 === index}
-                            actions={[
-                              {
-                                label: "Ver transacción",
-                                icon: Eye,
-                                onSelect: () => onViewTransaction?.(transaction),
-                              },
-                              {
-                                label: "Editar",
-                                icon: Pencil,
-                                onSelect: () => onEditIncome?.(transaction),
-                              },
-                              { label: "Cancelar", icon: Trash2, danger: true },
-                            ]}
-                          />
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+          {listTab === "frecuentes" ? (
+            <motion.div
+              key="frecuentes"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
+              <EmptyFrequentIncomes onAdd={onNewFrequent} />
+            </motion.div>
+          ) : listTab === "programados" ? (
+            <motion.div
+              key="programados"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
+              <EmptyScheduledIncomes />
+            </motion.div>
+          ) : !loadingTransactions && transactions.length === 0 ? (
+            <motion.div
+              key="empty"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
+              <EmptyIncomes onAdd={onNewIncome ?? (() => {})} />
+            </motion.div>
+          ) : (
+            <motion.div
+              key={loadingTransactions ? "loading" : "ready"}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
               {loadingTransactions ? (
-                <Skeleton width={148} height={12} radius={6} />
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Mostrando {visibleTransactions.length > 0 ? startIndex + 1 : "0"}–
-                  {endIndex <= visibleTransactions.length 
-                    ? `${endIndex}` 
-                    : `${visibleTransactions.length}`} de {visibleTransactions.length} ingresos
-                </p>
-              )}
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  disabled={currentPage === 1}
-                  onClick={() => setCurrentPage(prev => prev - 1)}
-                  aria-label="Página anterior"
-                  className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                {Array.from({ length: totalPages }, (_, index) => (
-                  <button
-                    key={index}
-                    onClick={() => setCurrentPage(index + 1)}
-                    className={`${currentPage === index + 1 ? "bg-overlay-strong border-muted text-muted-foreground/80" : "bg-white border-border text-muted-foreground"} border grid h-8 w-8 place-items-center rounded-lg text-sm font-medium`}
-                  >
-                    {index + 1}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => setCurrentPage(prev => prev + 1)}
-                  aria-label="Página siguiente"
-                  className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
+                <span className="sr-only">Cargando ingresos</span>
+              ) : null}
+              <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
+                  <Search className="h-4 w-4 text-faint" />
+                  <input
+                    placeholder="Buscar por concepto…"
+                    disabled={loadingTransactions}
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="w-full bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
+                  />
+                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <FilterSelect placeholder="Todas las categorías" options={categorias} onValueChange={setCategoryFilter} />
+                  <FilterSelect placeholder="Todas las cuentas" options={cuentas} onValueChange={setAccountsFilter} />
+                </div>
               </div>
-            </div>
 
-          </motion.div>
-        )}
+              <div className="max-w-full overflow-x-auto">
+                <table className="w-full min-w-0 text-left text-sm">
+                  <thead>
+                    <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+                      <th className="px-5 py-3 font-medium">Concepto</th>
+                      <th className="px-5 py-3 font-medium">Categoría</th>
+                      <th className="px-5 py-3 font-medium">Cuenta</th>
+                      <th className="px-5 py-3 font-medium">Estado</th>
+                      <th className="px-5 py-3 text-right font-medium">Monto</th>
+                      <th className="px-5 py-3 font-medium">Fecha y hora</th>
+                      <th className="px-3 py-3 font-medium">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {loadingTransactions ? (
+                      <IncomesTableSkeleton />
+                    ) : (
+                      paginatedTransactions.map((transaction, index) => (
+                        <tr
+                          key={transaction.id}
+                          className="transition-colors hover:bg-overlay-soft"
+                        >
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                <ArrowUpRight className="h-4 w-4" />
+                              </span>
+                              <span className="whitespace-nowrap font-medium text-[12px] text-foreground">
+                                {transaction.concept}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                            {transaction.category?.name}
+                          </td>
+                          <td className={`whitespace-nowrap text-[11px] px-5 py-3.5 ${transaction.to_account?.name ? "text-muted-foreground" : "text-subtle/60" }`}>
+                            {!transaction.to_account?.name ? "Sin cuenta asignada" : transaction.to_account?.name}
+                          </td>
+                          <td className="whitespace-nowrap text-[11px] px-5 py-3.5">
+                            <EstadoBadge estado={transaction.status} />
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-primary">
+                            ${transaction.amount.toLocaleString("es-MX")}
+                            <p className="text-[10px] text-muted-foreground">MXN</p>
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                            {formatDateTime(transaction.occurred_at)}
+                          </td>
+                          <td className="px-3 py-3.5">
+                            <RowActionsMenu
+                              buttonLabel={`Acciones de ${transaction.concept}`}
+                              opensUp={index > 0 || transactions.length - 1 === index}
+                              actions={[
+                                {
+                                  label: "Ver transacción",
+                                  icon: Eye,
+                                  onSelect: () => onViewTransaction?.(transaction),
+                                },
+                                {
+                                  label: "Editar",
+                                  icon: Pencil,
+                                  onSelect: () => onEditIncome?.(transaction),
+                                },
+                                { label: "Cancelar", icon: Trash2, danger: true },
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                {loadingTransactions ? (
+                  <Skeleton width={148} height={12} radius={6} />
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Mostrando {visibleTransactions.length > 0 ? startIndex + 1 : "0"}–
+                    {endIndex <= visibleTransactions.length
+                      ? `${endIndex}`
+                      : `${visibleTransactions.length}`} de {visibleTransactions.length} ingresos
+                  </p>
+                )}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={currentPage === 1}
+                    onClick={() => setCurrentPage(prev => prev - 1)}
+                    aria-label="Página anterior"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  {Array.from({ length: totalPages }, (_, index) => (
+                    <button
+                      key={index}
+                      onClick={() => setCurrentPage(index + 1)}
+                      className={`${currentPage === index + 1 ? "bg-overlay-strong border-muted text-muted-foreground/80" : "bg-white border-border text-muted-foreground"} border grid h-8 w-8 place-items-center rounded-lg text-sm font-medium`}
+                    >
+                      {index + 1}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => setCurrentPage(prev => prev + 1)}
+                    aria-label="Página siguiente"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
         </AnimatePresence>
 
         <CategoryFormDialog

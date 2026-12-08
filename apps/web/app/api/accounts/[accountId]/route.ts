@@ -54,7 +54,17 @@ async function getRecentAccountTransactions(
 ) {
     const { data, error } = await supabase
         .from("transactions")
-        .select("*")
+        .select(`
+            id,
+            type,
+            concept,
+            amount,
+            status,
+            occurred_at,
+            from_account_id,
+            to_account_id,
+            category:categories(id, name)
+        `)
         .eq("financial_space_id", financialSpaceId)
         .or(`from_account_id.eq.${accountId},to_account_id.eq.${accountId}`)
         .in("status", ["collected", "paid", "completed"])

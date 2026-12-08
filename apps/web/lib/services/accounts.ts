@@ -2,6 +2,18 @@ import { apiRequest } from "@/lib/services/api";
 
 export type AccountType = "bank" | "cash" | "savings" | "other";
 
+export type TransactionView = {
+  id: string;
+  type: "income" | "expense" | "transfer" | string;
+  concept: string;
+  amount: number;
+  status: string;
+  occurred_at: string;
+  from_account_id: string | null;
+  to_account_id: string | null;
+  category: { id: string; name: string } | null;
+}
+
 export type FinancialAccount = {
   id: string;
   name: string;
@@ -17,6 +29,7 @@ export type FinancialAccount = {
   month_income_count: number;
   month_expense: number;
   month_expense_count: number;
+  recentTransactions?: TransactionView[];
 };
 
 export type CreateFinancialAccountInput = {
@@ -67,6 +80,21 @@ export async function listFinancialAccounts() {
   );
 
   return (data.accountsCurrentBalance ?? []).map(normalizeFinancialAccount);
+}
+
+export async function getTransactionsFromAccount(accountId: string) {
+  const data = await apiRequest<{
+    recentTransactions?: TransactionView[];
+    transactions?: TransactionView[];
+  }>(
+    `/api/accounts/${accountId}`,
+    { cache: "no-store" },
+    "No se pudieron cargar los movimientos de esta cuenta."
+  );
+
+  return {
+    transactions: data.recentTransactions ?? data.transactions ?? [],
+  };
 }
 
 export function createFinancialAccount(input: CreateFinancialAccountInput) {

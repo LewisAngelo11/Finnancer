@@ -1,24 +1,49 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   ArrowDownRight,
   ArrowLeft,
   ArrowLeftRight,
   ArrowUpRight,
   Banknote,
+  CheckCircle2,
   CircleDollarSign,
+  Clock,
   Landmark,
   Pencil,
 } from "lucide-react";
 
 import { BalanceEvolutionChart } from "@/components/dashboard/balance-evolution-chart";
-import type { AccountType, FinancialAccount } from "@/lib/services/accounts";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  getTransactionsFromAccount,
+  type AccountType,
+  type FinancialAccount,
+  type TransactionView,
+} from "@/lib/services/accounts";
+import { formatDateTime } from "@/lib/utils/format-date";
 
 const accountTypeLabels: Record<AccountType, string> = {
   bank: "Cuenta bancaria",
   cash: "Efectivo / Caja",
   savings: "Cuenta de ahorro",
   other: "Otra",
+};
+
+const TYPE_LABEL: Record<string, string> = {
+  income: "Ingreso",
+  expense: "Gasto",
+  transfer: "Transferencia",
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  pending: "Pendiente",
+  paid: "Pagado",
+  collected: "Cobrado",
+  completed: "Completada",
+  cancelled: "Cancelada",
 };
 
 const registrationDateFormatter = new Intl.DateTimeFormat("es-MX", {
@@ -72,6 +97,105 @@ function accountSubtitle(account: FinancialAccount) {
     .join(" · ");
 }
 
+function isFinalStatus(status: string) {
+  return status === "collected" || status === "paid" || status === "completed";
+}
+
+function getAllTransactionsType(
+  transactions: TransactionView[],
+  type: "income" | "expense",
+  status: "collected" | "paid"
+) {
+  return transactions.filter(transaction => 
+    transaction.type === type && transaction.status === status
+  );
+}
+
+function getTotalMountTransactions(transactions: TransactionView[]) {
+  return transactions.reduce((acc, transaction) => acc + transaction.amount, 0);
+}
+
+function StatusBadge({ status }: { status: string }) {
+  const final = isFinalStatus(status);
+  const Icon = final ? CheckCircle2 : Clock;
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+        final
+          ? "bg-primary/10 text-primary ring-1 ring-primary/25"
+          : "bg-overlay-strong text-muted-foreground"
+      }`}
+    >
+      <Icon className="h-3 w-3" />
+      {STATUS_LABEL[status] ?? status}
+    </span>
+  );
+}
+
+function TypeIconBadge({ type }: { type: string }) {
+  const Icon =
+    type === "income"
+      ? ArrowUpRight
+      : type === "expense"
+        ? ArrowDownRight
+        : ArrowLeftRight;
+
+  return (
+    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+      <Icon className="h-4 w-4" />
+    </span>
+  );
+}
+
+function amountForAccount(row: TransactionView, accountId: string) {
+  const isOutflow =
+    row.type === "expense"
+    || (row.type === "transfer" && row.from_account_id === accountId);
+
+  const prefix = isOutflow ? "-" : "+";
+  const className = isOutflow ? "text-foreground" : "text-primary";
+
+  return {
+    className,
+    label: `${prefix}$${row.amount.toLocaleString("es-MX")}`,
+  };
+}
+
+function RecentMovementsSkeleton() {
+  return (
+    <>
+      {Array.from({ length: 4 }, (_, index) => (
+        <tr key={index}>
+          <td className="px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <Skeleton width={36} height={36} radius={12} />
+              <Skeleton width={148} height={14} />
+            </div>
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={96} height={14} />
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={112} height={14} />
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={84} height={24} radius={999} />
+          </td>
+          <td className="px-5 py-3.5">
+            <div className="flex justify-end">
+              <Skeleton width={72} height={14} />
+            </div>
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={132} height={14} />
+          </td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
 export function AccountDetail({
   account,
   onBack,
@@ -81,6 +205,42 @@ export function AccountDetail({
   onBack: () => void;
   onEdit: () => void;
 }) {
+  const reduceMotion = useReducedMotion();
+  const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
+  const [accountTransactions, setAccountTransactions] = useState<TransactionView[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    async function getTransactions() {
+      try {
+        setLoading(true);
+        const response = await getTransactionsFromAccount(account.id);
+        if (!active) return;
+        setAccountTransactions(response.transactions);
+      } catch {
+        if (!active) return;
+        setAccountTransactions([]);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    getTransactions();
+
+    return () => {
+      active = false;
+    };
+  }, [account.id]);
+
+  const countTotalIncomes = getAllTransactionsType(accountTransactions, "income", "collected");
+  const totalIncomes = getTotalMountTransactions(countTotalIncomes);
+
+  const countTotalExpense = getAllTransactionsType(accountTransactions, "expense", "paid");
+  const totalExpense = getTotalMountTransactions(countTotalExpense);
+
+
   const Icon = account.type === "cash" ? Banknote : Landmark;
   const monthStats = [
     {
@@ -91,14 +251,14 @@ export function AccountDetail({
     },
     {
       label: "Ingresos del mes",
-      value: formatMoney(account.month_income, account.currency),
-      note: movementCountLabel(account.month_income_count),
+      value: formatMoney(totalIncomes, account.currency),
+      note: movementCountLabel(countTotalIncomes.length),
       icon: ArrowUpRight,
     },
     {
       label: "Gastos del mes",
-      value: formatMoney(account.month_expense, account.currency),
-      note: movementCountLabel(account.month_expense_count),
+      value: formatMoney(totalExpense, account.currency),
+      note: movementCountLabel(countTotalExpense.length),
       icon: ArrowDownRight,
     },
   ];
@@ -166,24 +326,115 @@ export function AccountDetail({
         ))}
       </section>
 
-      <section className="mt-5 rounded-2xl border border-border bg-surface">
+      <section
+        className="mt-5 rounded-2xl border border-border bg-surface"
+        aria-busy={loading}
+      >
         <div className="border-b border-border px-5 py-4">
           <h2 className="font-display text-lg font-semibold">Movimientos recientes</h2>
           <p className="mt-0.5 text-sm text-subtle">
             Consulta los últimos movimientos de esta cuenta.
           </p>
         </div>
-        <div className="px-6 py-12 text-center">
-          <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">
-            <ArrowLeftRight className="h-5 w-5" />
-          </span>
-          <p className="mt-4 font-display text-base font-semibold">
-            Esta cuenta aún no tiene movimientos
-          </p>
-          <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-subtle">
-            Los ingresos y gastos de esta cuenta aparecerán aquí.
-          </p>
-        </div>
+
+        <AnimatePresence mode="wait" initial={false}>
+          {!loading && accountTransactions.length === 0 ? (
+            <motion.div
+              key="empty"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+              className="px-6 py-12 text-center"
+            >
+              <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary">
+                <ArrowLeftRight className="h-5 w-5" />
+              </span>
+              <p className="mt-4 font-display text-base font-semibold">
+                Esta cuenta aún no tiene movimientos
+              </p>
+              <p className="mx-auto mt-1 max-w-md text-sm leading-relaxed text-subtle">
+                Los ingresos y gastos de esta cuenta aparecerán aquí.
+              </p>
+            </motion.div>
+          ) : (
+            <motion.div
+              key={loading ? "loading" : "ready"}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={fade}
+            >
+              {loading ? (
+                <span className="sr-only">Cargando movimientos recientes</span>
+              ) : null}
+              <div className="max-w-full overflow-x-auto">
+                <table className="w-full min-w-0 text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+                      <th className="px-5 py-3 font-medium">Concepto</th>
+                      <th className="px-5 py-3 font-medium">Categoría</th>
+                      <th className="px-5 py-3 font-medium">Tipo de transacción</th>
+                      <th className="px-5 py-3 font-medium">Estado</th>
+                      <th className="px-5 py-3 text-right font-medium">Monto</th>
+                      <th className="px-5 py-3 font-medium">Fecha y hora</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {loading ? (
+                      <RecentMovementsSkeleton />
+                    ) : (
+                      accountTransactions.map((row) => {
+                        const amount = amountForAccount(row, account.id);
+                        return (
+                          <tr
+                            key={row.id}
+                            className="transition-colors hover:bg-overlay-soft"
+                          >
+                            <td className="px-5 py-3.5">
+                              <div className="flex items-center gap-3">
+                                <TypeIconBadge type={row.type} />
+                                <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                                  {row.concept}
+                                </span>
+                              </div>
+                            </td>
+                            <td
+                              className={`whitespace-nowrap px-5 py-3.5 text-[11px] ${
+                                row.category?.name
+                                  ? "text-muted-foreground"
+                                  : "text-subtle/60"
+                              }`}
+                            >
+                              {row.category?.name ?? "Sin categoría"}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                              {TYPE_LABEL[row.type] ?? row.type}
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                              <StatusBadge status={row.status} />
+                            </td>
+                            <td
+                              className={`whitespace-nowrap px-5 py-3.5 text-right font-semibold ${amount.className}`}
+                            >
+                              {amount.label}
+                              <p className="text-[10px] font-medium text-muted-foreground">
+                                {account.currency}
+                              </p>
+                            </td>
+                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                              {formatDateTime(row.occurred_at)}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       <div className="mt-5 grid items-stretch gap-4 lg:grid-cols-5">

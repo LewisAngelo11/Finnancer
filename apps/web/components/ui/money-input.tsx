@@ -6,7 +6,9 @@ type MoneyInputProps = {
   id: string;
   value: string;
   onChange: (amountText: string) => void;
+  editing?: boolean;
   required?: boolean;
+  disabled?: boolean;
   className?: string;
   placeholder?: string;
 };
@@ -42,6 +44,7 @@ export function MoneyInput({
   value,
   onChange,
   required,
+  disabled,
   className,
   placeholder = "$0.00",
 }: MoneyInputProps) {
@@ -83,7 +86,13 @@ export function MoneyInput({
       onChange={handleChange}
       onFocus={handleFocus}
       onBlur={handleBlur}
-      className={className}
+      disabled={disabled}
+      className={[
+        className,
+        disabled ? "cursor-not-allowed" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
     />
   );
 }

@@ -174,9 +174,11 @@ function FilterSelect({
 
 export function ExpenseView({
   onNewExpense,
+  onEditExpense,
   onViewTransaction,
 }: {
   onNewExpense?: () => void;
+  onEditExpense?: (transaction: TransactionRecord) => void;
   onViewTransaction?: (transaction: TransactionRecord) => void;
 }) {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
@@ -527,7 +529,7 @@ export function ExpenseView({
                       opensUp={index > 0 || transactions.length - 1 === index}
                       actions={[
                         { label: "Ver transacción", icon: Eye, onSelect: () => onViewTransaction?.(transaction) },
-                        { label: "Editar", icon: Pencil },
+                        { label: "Editar", icon: Pencil, onSelect: () => onEditExpense?.(transaction) },
                         { label: "Cancelar", icon: Trash2, danger: true },
                       ]}
                     />

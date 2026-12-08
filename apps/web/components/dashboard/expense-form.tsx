@@ -31,7 +31,12 @@ import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/acc
 import { categoriaFromRecord, type Categoria } from "./category-form-dialog";
 import { TransactionScheduleSection } from "./transaction-schedule-section";
 import { categoriesOf, listCategories } from "@/lib/services/categories";
-import { type TransactionInput, createTransaction } from "@/lib/services/transactions";
+import {
+  type TransactionInput,
+  type TransactionRecord,
+  createTransaction,
+  updateTransaction,
+} from "@/lib/services/transactions";
 import { ApiError } from "@/lib/services/api";
 import { isDateTimeInFuture } from "@/lib/utils/is-date-time-in-future";
 import toast from "react-hot-toast";
@@ -56,7 +61,7 @@ const CUENTAS_COMPATIBLES = {
 type FormaPago = keyof typeof CUENTAS_COMPATIBLES;
 
 const fieldClasses =
-  "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4 transition-colors focus-within:border-primary/50";
+  "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4";
 
 const inputClasses =
   "w-full bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-faint";
@@ -149,12 +154,29 @@ const campos: Record<string, Campo> = {
 type CampoInputProps = {
   campo: Campo;
   value?: string;
+  isPaid?: boolean;
   onChange?: (value: string) => void;
 };
+
+function splitOccurredAt(occurredAt: string) {
+  const [datePart, timePart = ""] = occurredAt.split("T");
+  return {
+    date: datePart,
+    time: timePart.slice(0, 5),
+  };
+}
+
+function isFormaPago(value: string | null | undefined): value is FormaPago {
+  return value === "cash"
+    || value === "bank_transfer"
+    || value === "debit_card"
+    || value === "other";
+}
 
 function CampoInput({
   campo,
   value,
+  isPaid,
   onChange,
 }: CampoInputProps) {
   if (campo.options) {
@@ -187,7 +209,7 @@ function CampoInput({
           onValueChange={onChange}
           options={campo.options}
           icon={campo.icon}
-          disabled={campo.options.length === 0}
+          disabled={campo.options.length === 0 || isPaid}
         />
       </div>
     );
@@ -204,6 +226,7 @@ function CampoInput({
           required={campo.required}
           value={value}
           onValueChange={onChange}
+          disabled={isPaid}
         />
       </div>
     );
@@ -220,6 +243,7 @@ function CampoInput({
           required={campo.required}
           value={value}
           onValueChange={onChange}
+          disabled={isPaid}
         />
       </div>
     );
@@ -230,7 +254,7 @@ function CampoInput({
       <label htmlFor={campo.id} className={labelClasses}>
         {campo.label}
       </label>
-      <div className={fieldClasses}>
+      <div className={`${fieldClasses} transition-colors focus-within:border-primary/50`}>
         <campo.icon className="h-4 w-4 shrink-0 text-subtle" />
         <input
           id={campo.id}
@@ -249,21 +273,34 @@ function CampoInput({
 
 export function ExpenseForm({
   onCancel,
+  transaction = null,
   onCreateFrequent,
 }: {
   onCancel?: () => void;
+  transaction?: TransactionRecord | null;
   onCreateFrequent?: () => void;
 }) {
-  const [concepto, setConcepto] = useState("");
-  const [formaPago, setFormaPago] = useState<FormaPago>("cash");
-  const [monto, setMonto] = useState("");
-  const [fecha, setFecha] = useState("");
-  const [hora, setHora] = useState("");
-  const [estado, setEstado] = useState<"paid" | "pending">("paid");
-  const [cuentaId, setCuentaId] = useState("");
-  const [contactoId, setContactoId] = useState("");
-  const [categoriaId, setCategoriaId] = useState("");
-  const [notas, setNotas] = useState("");
+  const editing = transaction !== null;
+  const initialOccurred = transaction
+    ? splitOccurredAt(transaction.occurred_at)
+    : { date: "", time: "" };
+
+  const [concepto, setConcepto] = useState(transaction?.concept ?? "");
+  const [formaPago, setFormaPago] = useState<FormaPago>(
+    isFormaPago(transaction?.payment_method) ? transaction.payment_method : "cash",
+  );
+  const [monto, setMonto] = useState(
+    transaction ? String(transaction.amount) : "",
+  );
+  const [fecha, setFecha] = useState(initialOccurred.date);
+  const [hora, setHora] = useState(initialOccurred.time);
+  const [estado, setEstado] = useState<"paid" | "pending">(
+    transaction?.status === "pending" ? "pending" : "paid",
+  );
+  const [cuentaId, setCuentaId] = useState(transaction?.from_account_id ?? "");
+  const [contactoId, setContactoId] = useState(transaction?.contact_id ?? "");
+  const [categoriaId, setCategoriaId] = useState(transaction?.category_id ?? "");
+  const [notas, setNotas] = useState(transaction?.notes ?? "");
 
   const [programmed, setProgrammed] = useState(false);
   const [suppliers, setSupplier] = useState<ContactRecord[]>([]);
@@ -272,12 +309,14 @@ export function ExpenseForm({
 
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
-  
+
   const tiposCompatibles = CUENTAS_COMPATIBLES[formaPago];
-  
+
   const cuentasDisponibles = accounts.filter(cuenta =>
     tiposCompatibles.includes(cuenta.type as never)
   );
+
+  const isPaid: boolean = transaction?.status === "paid";
 
   // Campos adaptados con los datos traidos de la API
   const camposFormulario: Record<string, Campo> = {
@@ -295,7 +334,7 @@ export function ExpenseForm({
         label: supplier.name,
       })),
     },
-  
+
     cuenta: {
       ...campos.cuenta,
       required: estado === "paid",
@@ -304,7 +343,7 @@ export function ExpenseForm({
         label: cuenta.name,
       }))
     },
-  
+
     formaPago: {
       ...campos.formaPago,
       options: FORMAS_DE_PAGO.map((forma) => ({
@@ -329,11 +368,7 @@ export function ExpenseForm({
       setLoading(true);
       setLoadError("");
 
-      const formData = new FormData(event.currentTarget);
-      const expenseDate = formData.get("expense-date");
-      const expenseTime = formData.get("expense-time");
-
-      if (typeof expenseDate !== "string" || typeof expenseTime !== "string") {
+      if (!fecha || !hora) {
         setLoadError("Fecha y hora son requeridos.");
         return;
       }
@@ -348,34 +383,41 @@ export function ExpenseForm({
         concept: concepto,
         payment_method: formaPago,
         amount: Number(montoSinFormato),
-        date: expenseDate,
-        time: expenseTime,
+        date: fecha,
+        time: hora,
         from_account_id: accountIdFormat,
         contact_id: contactIdFormat,
         category_id: categoryIdFormat,
         status: estado,
-        notes: notas
+        notes: notas,
       };
 
-      await createTransaction(body);
-      toast.success("¡Transacción creada con éxito!", {
-        icon: <CheckCircle className="h-5 w-5 text-primary" />,
-      });
+      if (editing && transaction) {
+        await updateTransaction(transaction.id, body);
+        toast.success("¡Transacción actualizada con éxito!", {
+          icon: <CheckCircle className="h-5 w-5 text-primary" />,
+        });
+      } else {
+        await createTransaction(body);
+        toast.success("¡Transacción creada con éxito!", {
+          icon: <CheckCircle className="h-5 w-5 text-primary" />,
+        });
 
-      setConcepto("");
-      setFormaPago("cash");
-      setMonto("");
-      setFecha("");
-      setHora("");
-      setEstado("paid");
-      setCuentaId("");
-      setContactoId("");
-      setCategoriaId("");
-      setNotas("");
-      setProgrammed(false);
+        setConcepto("");
+        setFormaPago("cash");
+        setMonto("");
+        setFecha("");
+        setHora("");
+        setEstado("paid");
+        setCuentaId("");
+        setContactoId("");
+        setCategoriaId("");
+        setNotas("");
+        setProgrammed(false);
+      }
 
       onCancel?.();
-    } catch (error){
+    } catch (error) {
       if (error instanceof ApiError) {
         toast.error(error.message, {
           icon: <XCircle className="h-5 w-5 text-red-400" />,
@@ -391,7 +433,7 @@ export function ExpenseForm({
       const contactos = await listContacts();
       const cuentas = await listFinancialAccounts();
       const categorias = await listCategories();
-  
+
       const proveedor = contactos.filter(c => c.kind !== "client");
       setSupplier(proveedor);
       setAccounts(cuentas);
@@ -415,14 +457,10 @@ export function ExpenseForm({
       setEstado("pending");
     }
   }, [isDateFuture, estado]);
-  
+
   useEffect(() => {
     fetchAllData();
   }, []);
-
-  useEffect(() => {
-    console.log("Concepto cambió:",concepto)
-  }, [concepto]);
 
   return (
     <>
@@ -441,21 +479,25 @@ export function ExpenseForm({
             Transacciones
           </p>
           <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">
-            Nuevo gasto
+            {editing ? "Editar gasto" : "Nuevo gasto"}
           </h1>
           <p className="mt-1 text-sm text-subtle">
-            Registra un gasto de tu negocio.
+            {editing
+              ? "Actualiza los datos de este gasto."
+              : "Registra un gasto de tu negocio."}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onCreateFrequent}
-          className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium text-subtle transition-colors hover:bg-overlay-strong hover:text-foreground sm:self-auto"
-        >
-          <BookmarkPlus className="h-4 w-4" />
-          Agregar frecuente
-        </button>
+        {!editing ? (
+          <button
+            type="button"
+            onClick={onCreateFrequent}
+            className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium text-subtle transition-colors hover:bg-overlay-strong hover:text-foreground sm:self-auto"
+          >
+            <BookmarkPlus className="h-4 w-4" />
+            Agregar frecuente
+          </button>
+        ) : null}
       </div>
 
       <form
@@ -464,7 +506,7 @@ export function ExpenseForm({
       >
         <div className="space-y-5">
           <CampoInput
-            campo={camposFormulario.concepto} 
+            campo={camposFormulario.concepto}
             value={concepto}
             onChange={setConcepto}
           />
@@ -477,12 +519,20 @@ export function ExpenseForm({
                 setFormaPago(value as FormaPago);
                 setCuentaId("");
               }}
+              isPaid={isPaid}
             />
             <div>
               <label htmlFor={camposFormulario.monto.id} className={labelClasses}>
                 {camposFormulario.monto.label}
               </label>
-              <div className={fieldClasses}>
+              <div
+                className={[
+                  fieldClasses,
+                  isPaid
+                    ? "cursor-not-allowed border-border opacity-60"
+                    : "transition-colors focus-within:border-primary/50",
+                ].join(" ")}
+              >
                 <DollarSign className="h-4 w-4 shrink-0 text-subtle" />
                 <MoneyInput
                   id={camposFormulario.monto.id}
@@ -491,6 +541,7 @@ export function ExpenseForm({
                   onChange={setMonto}
                   placeholder={camposFormulario.monto.placeholder}
                   className={`${inputClasses} tabular-nums`}
+                  disabled={isPaid}
                 />
               </div>
             </div>
@@ -498,6 +549,7 @@ export function ExpenseForm({
               campo={camposFormulario.fecha}
               value={fecha}
               onChange={setFecha}
+              isPaid={isPaid}
             />
           </div>
 
@@ -507,6 +559,7 @@ export function ExpenseForm({
                 campo={camposFormulario.hora}
                 value={hora}
                 onChange={setHora}
+                isPaid={isPaid}
               />
             </div>
             <div className="md:col-span-2">
@@ -528,6 +581,7 @@ export function ExpenseForm({
               campo={camposFormulario.cuenta}
               value={cuentaId}
               onChange={setCuentaId}
+              isPaid={isPaid}
             />
           </div>
 
@@ -537,14 +591,17 @@ export function ExpenseForm({
               {(["paid", "pending"] as const).map((option) => {
                 const Icon = option === "paid" ? CheckCircle2 : Clock;
                 const active = estado === option;
+                const disabled =
+                  (option === "pending" && isPaid)
+                  || (option === "paid" && isDateFuture);
                 return (
                   <button
                     key={option}
                     type="button"
                     aria-pressed={active}
-                    disabled={isDateFuture && option === "paid"}
+                    disabled={disabled}
                     onClick={() => setEstado(option)}
-                    className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors disabled:opacity-50 ${
+                    className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       active
                         ? "border-transparent bg-primary/10 text-primary ring-1 ring-primary/25"
                         : "border-border bg-overlay text-subtle hover:text-foreground"
@@ -558,11 +615,13 @@ export function ExpenseForm({
             </div>
           </div>
 
-          <TransactionScheduleSection
-            idPrefix="expense"
-            programmed={programmed}
-            onProgrammedChange={setProgrammed}
-          />
+          {!editing ? (
+            <TransactionScheduleSection
+              idPrefix="expense"
+              programmed={programmed}
+              onProgrammedChange={setProgrammed}
+            />
+          ) : null}
 
           <div>
             <label htmlFor="expense-notes" className={labelClasses}>
@@ -599,12 +658,16 @@ export function ExpenseForm({
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Registrando…
+                {editing ? "Guardando…" : "Registrando…"}
               </>
             ) : (
               <>
                 <Check className="h-4 w-4" />
-                {programmed ? "Programar gasto" : "Registrar gasto"}
+                {editing
+                  ? "Guardar cambios"
+                  : programmed
+                    ? "Programar gasto"
+                    : "Registrar gasto"}
               </>
             )}
           </button>

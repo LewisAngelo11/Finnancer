@@ -58,8 +58,6 @@ let stats = [
   },
 ];
 
-const CUENTAS = ["Banco principal", "Efectivo"];
-
 const ESTADO_LABEL: Record<TransactionRecord["status"], string> = {
   pending: "Pendiente",
   paid: "Pagado",
@@ -171,9 +169,11 @@ function FilterSelect({
 
 export function IncomeView({
   onNewIncome,
+  onEditIncome,
   onViewTransaction,
 }: {
   onNewIncome?: () => void;
+  onEditIncome?: (transaction: TransactionRecord) => void;
   onViewTransaction?: (transaction: TransactionRecord) => void;
 }) {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
@@ -494,8 +494,16 @@ export function IncomeView({
                             buttonLabel={`Acciones de ${transaction.concept}`}
                             opensUp={index > 0 || transactions.length - 1 === index}
                             actions={[
-                              { label: "Ver transacción", icon: Eye, onSelect: () => onViewTransaction?.(transaction) },
-                              { label: "Editar", icon: Pencil },
+                              {
+                                label: "Ver transacción",
+                                icon: Eye,
+                                onSelect: () => onViewTransaction?.(transaction),
+                              },
+                              {
+                                label: "Editar",
+                                icon: Pencil,
+                                onSelect: () => onEditIncome?.(transaction),
+                              },
                               { label: "Cancelar", icon: Trash2, danger: true },
                             ]}
                           />

@@ -208,9 +208,11 @@ function TransfersTableSkeleton() {
 
 export function TransferView({
     onNewTransfer,
+    onEditTransfer,
     onViewTransaction,
 }: {
     onNewTransfer?: () => void;
+    onEditTransfer?: (transaction: TransactionRecord) => void;
     onViewTransaction?: (transaction: TransactionRecord) => void;
 }) {
     const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
@@ -496,7 +498,7 @@ export function TransferView({
                                             opensUp={index > 0 || transactions.length - 1 === index}
                                             actions={[
                                                 { label: "Ver transacción", icon: Eye, onSelect: () => onViewTransaction?.(transaction) },
-                                                { label: "Editar", icon: Pencil },
+                                                { label: "Editar", icon: Pencil, onSelect: () => onEditTransfer?.(transaction) },
                                                 { label: "Cancelar", icon: Trash2, danger: true },
                                             ]}
                                         />

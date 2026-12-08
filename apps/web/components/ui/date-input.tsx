@@ -21,6 +21,7 @@ type DateInputProps = {
   value?: string;
   onValueChange?: (value: string) => void;
   defaultValue?: string;
+  disabled?: boolean;
 };
 
 function isoToDisplay(value?: string) {
@@ -115,6 +116,7 @@ export function DateInput({
   value,
   onValueChange,
   defaultValue,
+  disabled
 }: DateInputProps) {
   const reduceMotion = useReducedMotion();
   const initialDisplay = isoToDisplay(value ?? defaultValue);
@@ -361,15 +363,16 @@ export function DateInput({
     >
       {/* Input */}
       <div
-        style={{ opacity: open ? 0 : 1, pointerEvents: open ? "none" : undefined }}
-        className="
-          flex items-center gap-3
-          rounded-xl border border-border
-          bg-overlay px-4
-          transition-[opacity,border-color] duration-200 ease-out
-          motion-reduce:transition-none
-          focus-within:border-primary/50
-        "
+        style={{ pointerEvents: open ? "none" : undefined }}
+        className={[
+          "flex items-center gap-3 rounded-xl border border-border bg-overlay px-4",
+          "transition-[opacity,border-color] duration-200 ease-out motion-reduce:transition-none",
+          disabled
+            ? "cursor-not-allowed border-border opacity-60"
+            : "focus-within:border-primary/50",
+          !disabled && open ? "opacity-0" : "",
+          !disabled && !open ? "opacity-100" : "",
+        ].join(" ")}
       >
         <CalendarDays
           className="h-4 w-4 shrink-0 text-subtle"
@@ -387,12 +390,14 @@ export function DateInput({
           aria-describedby={`${id}-hint`}
           onChange={handleInputChange}
           onKeyDown={handleInputKeyDown}
+          disabled={disabled}
           className="
             min-w-0 w-full
             bg-transparent py-3
             text-sm text-foreground
             outline-none
             placeholder:text-faint
+            disabled:cursor-not-allowed
           "
         />
 
@@ -403,6 +408,7 @@ export function DateInput({
           aria-haspopup="dialog"
           aria-expanded={open}
           aria-controls={`${id}-calendar`}
+          disabled={disabled}
           className="
             -mr-2 rounded-lg p-2
             text-subtle
@@ -410,6 +416,7 @@ export function DateInput({
             hover:bg-overlay-strong
             focus-visible:ring-2
             focus-visible:ring-primary/40
+            disabled:pointer-events-none
           "
           onClick={() => {
             if (open) {

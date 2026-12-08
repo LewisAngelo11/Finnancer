@@ -172,10 +172,10 @@ export async function listTransactions() {
     });
 }
 
-export async function updateTransaction(input: TransactionInput) {
+export async function updateTransaction(id: string, input: TransactionInput) {
     return apiRequest<{ transaction: TransactionRecord }>(
         "/api/transactions",
-        { method: "PATCH", body: input },
+        { method: "PATCH", body: { ...input, id } },
         "No se pudo actualizar la transacción."
     );
 }

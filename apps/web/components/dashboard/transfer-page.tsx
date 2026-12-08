@@ -12,7 +12,27 @@ type TransferViewState = "lista" | "formulario" | "frecuente";
 
 export function TransferPage() {
   const [view, setView] = useState<TransferViewState>("lista");
-  const [viewingTransaction, setViewingTransaction] = useState<TransactionRecord | null>(null);
+  const [viewingTransaction, setViewingTransaction] =
+    useState<TransactionRecord | null>(null);
+  const [editingTransaction, setEditingTransaction] =
+    useState<TransactionRecord | null>(null);
+
+  function openCreateForm() {
+    setViewingTransaction(null);
+    setEditingTransaction(null);
+    setView("formulario");
+  }
+
+  function openEditForm(transaction: TransactionRecord) {
+    setViewingTransaction(null);
+    setEditingTransaction(transaction);
+    setView("formulario");
+  }
+
+  function closeForm() {
+    setEditingTransaction(null);
+    setView("lista");
+  }
 
   return (
     <AnimatePresence mode="wait" initial={false}>
@@ -27,6 +47,7 @@ export function TransferPage() {
           <TransactionDetail
             transaction={viewingTransaction}
             onBack={() => setViewingTransaction(null)}
+            onEdit={() => openEditForm(viewingTransaction)}
           />
         </motion.div>
       ) : view === "lista" ? (
@@ -38,20 +59,22 @@ export function TransferPage() {
           transition={{ duration: 0.25 }}
         >
           <TransferView
-            onNewTransfer={() => setView("formulario")}
+            onNewTransfer={openCreateForm}
+            onEditTransfer={openEditForm}
             onViewTransaction={setViewingTransaction}
           />
         </motion.div>
       ) : view === "formulario" ? (
         <motion.div
-          key="formulario"
+          key={editingTransaction ? `edit-${editingTransaction.id}` : "create"}
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
         >
           <TransferForm
-            onCancel={() => setView("lista")}
+            transaction={editingTransaction}
+            onCancel={closeForm}
             onCreateFrequent={() => setView("frecuente")}
           />
         </motion.div>

@@ -31,13 +31,15 @@ import {
 } from "@/lib/services/accounts";
 import {
   createTransaction,
+  updateTransaction,
   type TransactionInput,
+  type TransactionRecord,
 } from "@/lib/services/transactions";
 import { isDateTimeInFuture } from "@/lib/utils/is-date-time-in-future";
 import { TransactionScheduleSection } from "./transaction-schedule-section";
 
 const fieldClasses =
-  "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4 transition-colors focus-within:border-primary/50";
+  "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4";
 
 const inputClasses =
   "w-full bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-faint";
@@ -53,26 +55,51 @@ function formatBalance(amount: number, currency: string) {
   }).format(amount);
 }
 
+function splitOccurredAt(occurredAt: string) {
+  const [datePart, timePart = ""] = occurredAt.split("T");
+  return {
+    date: datePart,
+    time: timePart.slice(0, 5),
+  };
+}
+
 export function TransferForm({
   onCancel,
+  transaction = null,
   onCreateFrequent,
 }: {
   onCancel?: () => void;
+  transaction?: TransactionRecord | null;
   onCreateFrequent?: () => void;
 }) {
+  const editing = transaction !== null;
+  const initialOccurred = transaction
+    ? splitOccurredAt(transaction.occurred_at)
+    : { date: "", time: "" };
+
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
-  const [concepto, setConcepto] = useState("");
-  const [cuentaOrigenId, setCuentaOrigenId] = useState("");
-  const [cuentaDestinoId, setCuentaDestinoId] = useState("");
-  const [fecha, setFecha] = useState("");
-  const [hora, setHora] = useState("");
-  const [estado, setEstado] = useState<"completed" | "pending">("completed");
+  const [concepto, setConcepto] = useState(transaction?.concept ?? "");
+  const [cuentaOrigenId, setCuentaOrigenId] = useState(
+    transaction?.from_account_id ?? "",
+  );
+  const [cuentaDestinoId, setCuentaDestinoId] = useState(
+    transaction?.to_account_id ?? "",
+  );
+  const [fecha, setFecha] = useState(initialOccurred.date);
+  const [hora, setHora] = useState(initialOccurred.time);
+  const [estado, setEstado] = useState<"completed" | "pending">(
+    transaction?.status === "pending" ? "pending" : "completed",
+  );
   const [programmed, setProgrammed] = useState(false);
-  const [monto, setMonto] = useState("");
-  const [referencia, setReferencia] = useState("");
-  const [notas, setNotas] = useState("");
+  const [monto, setMonto] = useState(
+    transaction ? String(transaction.amount) : "",
+  );
+  const [referencia, setReferencia] = useState(transaction?.reference ?? "");
+  const [notas, setNotas] = useState(transaction?.notes ?? "");
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
+
+  const isCompleted = transaction?.status === "completed";
 
   useEffect(() => {
     let active = true;
@@ -85,11 +112,13 @@ export function TransferForm({
         setAccounts(cuentas);
         setLoadError("");
 
-        if (cuentas.length >= 1 && !cuentaOrigenId) {
-          setCuentaOrigenId(cuentas[0].id);
-        }
-        if (cuentas.length >= 2 && !cuentaDestinoId) {
-          setCuentaDestinoId(cuentas[1].id);
+        if (!editing) {
+          if (cuentas.length >= 1 && !cuentaOrigenId) {
+            setCuentaOrigenId(cuentas[0].id);
+          }
+          if (cuentas.length >= 2 && !cuentaDestinoId) {
+            setCuentaDestinoId(cuentas[1].id);
+          }
         }
       } catch (error: unknown) {
         if (!active) return;
@@ -131,7 +160,7 @@ export function TransferForm({
     }));
 
   function swapCuentas() {
-    if (!cuentaOrigenId || !cuentaDestinoId) return;
+    if (isCompleted || !cuentaOrigenId || !cuentaDestinoId) return;
     setCuentaOrigenId(cuentaDestinoId);
     setCuentaDestinoId(cuentaOrigenId);
   }
@@ -143,11 +172,7 @@ export function TransferForm({
       setLoading(true);
       setLoadError("");
 
-      const formData = new FormData(event.currentTarget);
-      const transferDate = formData.get("transfer-date");
-      const transferTime = formData.get("transfer-time");
-
-      if (typeof transferDate !== "string" || typeof transferTime !== "string") {
+      if (!fecha || !hora) {
         setLoadError("Fecha y hora son requeridos.");
         return;
       }
@@ -162,8 +187,8 @@ export function TransferForm({
         type: "transfer",
         concept: concepto,
         amount: Number(montoSinFormato),
-        date: transferDate,
-        time: transferTime,
+        date: fecha,
+        time: hora,
         reference: referenceFormat,
         from_account_id: fromAccountId,
         to_account_id: toAccountId,
@@ -171,29 +196,36 @@ export function TransferForm({
         notes: notesFormat,
       };
 
-      await createTransaction(body);
-      toast.success("¡Transacción creada con éxito!", {
-        icon: <CheckCircle className="h-5 w-5 text-primary" />,
-      });
-
-      setConcepto("");
-      setMonto("");
-      setFecha("");
-      setHora("");
-      setEstado("completed");
-      setReferencia("");
-      setNotas("");
-      setProgrammed(false);
-
-      if (accounts.length >= 1) {
-        setCuentaOrigenId(accounts[0].id);
+      if (editing && transaction) {
+        await updateTransaction(transaction.id, body);
+        toast.success("¡Transacción actualizada con éxito!", {
+          icon: <CheckCircle className="h-5 w-5 text-primary" />,
+        });
       } else {
-        setCuentaOrigenId("");
-      }
-      if (accounts.length >= 2) {
-        setCuentaDestinoId(accounts[1].id);
-      } else {
-        setCuentaDestinoId("");
+        await createTransaction(body);
+        toast.success("¡Transacción creada con éxito!", {
+          icon: <CheckCircle className="h-5 w-5 text-primary" />,
+        });
+
+        setConcepto("");
+        setMonto("");
+        setFecha("");
+        setHora("");
+        setEstado("completed");
+        setReferencia("");
+        setNotas("");
+        setProgrammed(false);
+
+        if (accounts.length >= 1) {
+          setCuentaOrigenId(accounts[0].id);
+        } else {
+          setCuentaOrigenId("");
+        }
+        if (accounts.length >= 2) {
+          setCuentaDestinoId(accounts[1].id);
+        } else {
+          setCuentaDestinoId("");
+        }
       }
 
       onCancel?.();
@@ -230,25 +262,28 @@ export function TransferForm({
       <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-sm font-medium uppercase tracking-wider text-subtle">
-            Nuevo movimiento
+            {editing ? "Editar movimiento" : "Nuevo movimiento"}
           </p>
           <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">
-            Registrar transferencia
+            {editing ? "Editar transferencia" : "Registrar transferencia"}
           </h1>
           <p className="mt-1 text-sm text-subtle">
-            Mueve fondos entre cuentas propias sin registrarlos como ingreso o
-            gasto.
+            {editing
+              ? "Actualiza los datos de esta transferencia."
+              : "Mueve fondos entre cuentas propias sin registrarlos como ingreso o gasto."}
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onCreateFrequent}
-          className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium text-subtle transition-colors hover:bg-overlay-strong hover:text-foreground sm:self-auto"
-        >
-          <BookmarkPlus className="h-4 w-4" />
-          Agregar frecuente
-        </button>
+        {!editing ? (
+          <button
+            type="button"
+            onClick={onCreateFrequent}
+            className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium text-subtle transition-colors hover:bg-overlay-strong hover:text-foreground sm:self-auto"
+          >
+            <BookmarkPlus className="h-4 w-4" />
+            Agregar frecuente
+          </button>
+        ) : null}
       </div>
 
       <form
@@ -276,7 +311,7 @@ export function TransferForm({
           <button
             type="button"
             onClick={swapCuentas}
-            disabled={!cuentaOrigenId || !cuentaDestinoId}
+            disabled={isCompleted || !cuentaOrigenId || !cuentaDestinoId}
             aria-label="Intercambiar cuentas"
             className="mx-auto grid h-11 w-11 shrink-0 place-items-center rounded-full bg-button text-button-foreground transition-colors hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
@@ -320,7 +355,7 @@ export function TransferForm({
             <label htmlFor="transfer-concept" className={labelClasses}>
               Concepto <span className="text-primary">*</span>
             </label>
-            <div className={fieldClasses}>
+            <div className={`${fieldClasses} transition-colors focus-within:border-primary/50`}>
               <PenLine className="h-4 w-4 shrink-0 text-subtle" />
               <input
                 id="transfer-concept"
@@ -379,7 +414,7 @@ export function TransferForm({
                 }}
                 options={opcionesOrigen}
                 icon={Wallet}
-                disabled={opcionesOrigen.length === 0}
+                disabled={opcionesOrigen.length === 0 || isCompleted}
               />
             </div>
             <div>
@@ -421,7 +456,7 @@ export function TransferForm({
                 onValueChange={setCuentaDestinoId}
                 options={opcionesDestino}
                 icon={Wallet}
-                disabled={opcionesDestino.length === 0}
+                disabled={opcionesDestino.length === 0 || isCompleted}
               />
             </div>
           </div>
@@ -437,6 +472,7 @@ export function TransferForm({
                 required
                 value={fecha}
                 onValueChange={setFecha}
+                disabled={isCompleted}
               />
             </div>
             <div>
@@ -448,6 +484,7 @@ export function TransferForm({
                 required
                 value={hora}
                 onValueChange={setHora}
+                disabled={isCompleted}
               />
             </div>
             <div>
@@ -455,7 +492,7 @@ export function TransferForm({
                 Referencia{" "}
                 <span className="normal-case text-faint">· opcional</span>
               </label>
-              <div className={fieldClasses}>
+              <div className={`${fieldClasses} transition-colors focus-within:border-primary/50`}>
                 <Hash className="h-4 w-4 shrink-0 text-subtle" />
                 <input
                   id="transfer-reference"
@@ -474,7 +511,14 @@ export function TransferForm({
               <label htmlFor="transfer-amount" className={labelClasses}>
                 Monto a transferir <span className="text-primary">*</span>
               </label>
-              <div className={fieldClasses}>
+              <div
+                className={[
+                  fieldClasses,
+                  isCompleted
+                    ? "cursor-not-allowed border-border opacity-60"
+                    : "transition-colors focus-within:border-primary/50",
+                ].join(" ")}
+              >
                 <DollarSign className="h-4 w-4 shrink-0 text-subtle" />
                 <MoneyInput
                   id="transfer-amount"
@@ -483,6 +527,7 @@ export function TransferForm({
                   onChange={setMonto}
                   placeholder="0.00"
                   className={`${inputClasses} font-semibold tabular-nums`}
+                  disabled={isCompleted}
                 />
                 <span className="shrink-0 text-xs font-medium text-faint">
                   MXN
@@ -496,14 +541,17 @@ export function TransferForm({
                 {(["completed", "pending"] as const).map((option) => {
                   const Icon = option === "completed" ? CheckCircle2 : Clock;
                   const active = estado === option;
+                  const disabled =
+                    (option === "pending" && isCompleted)
+                    || (option === "completed" && isDateFuture);
                   return (
                     <button
                       key={option}
                       type="button"
                       aria-pressed={active}
-                      disabled={isDateFuture && option === "completed"}
+                      disabled={disabled}
                       onClick={() => setEstado(option)}
-                      className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors disabled:opacity-50 ${
+                      className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                         active
                           ? "border-transparent bg-primary/10 text-primary ring-1 ring-primary/25"
                           : "border-border bg-overlay text-subtle hover:text-foreground"
@@ -518,11 +566,13 @@ export function TransferForm({
             </div>
           </div>
 
-          <TransactionScheduleSection
-            idPrefix="transfer"
-            programmed={programmed}
-            onProgrammedChange={setProgrammed}
-          />
+          {!editing ? (
+            <TransactionScheduleSection
+              idPrefix="transfer"
+              programmed={programmed}
+              onProgrammedChange={setProgrammed}
+            />
+          ) : null}
 
           <div>
             <label htmlFor="transfer-notes" className={labelClasses}>
@@ -573,12 +623,16 @@ export function TransferForm({
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Guardando…
+                {editing ? "Guardando…" : "Registrando…"}
               </>
             ) : (
               <>
                 <Check className="h-4 w-4" />
-                {programmed ? "Programar transferencia" : "Guardar transferencia"}
+                {editing
+                  ? "Guardar cambios"
+                  : programmed
+                    ? "Programar transferencia"
+                    : "Guardar transferencia"}
               </>
             )}
           </button>

@@ -24,6 +24,13 @@ export const metadata: Metadata = {
   },
   description:
     "Software contable SaaS para la gestión financiera de tu negocio",
+  manifest: "/manifest.json",
+  themeColor: "#46E24D",
+  appleWebApp: {
+    capable: true,
+    title: "Finnancer",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

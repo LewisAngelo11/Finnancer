@@ -32,17 +32,31 @@ async function getCurrentMembership(
     return { membership: data, error };
 }
 
-// Obtener todas las cuentas financieras
-async function getAllActiveFinancialAccounts(
+// Obtener todas las cuentas financieras con su slado actual
+async function getAccountBalances(
     supabase: Awaited<ReturnType<typeof createClient>>,
-    financial_space_id: string
+    financialSpaceId: string
 ) {
     const { data, error } = await supabase
-        .from("financial_accounts")
-        .select("id, name, opening_balance, opening_balance_date, type, institution, last_four, currency, created_at")
-        .eq("financial_space_id", financial_space_id)
+        .from("account_balances")
+        .select(`
+            id:account_id,
+            name,
+            institution,
+            type,
+            last_four,
+            currency,
+            opening_balance,
+            opening_balance_date,
+            current_balance,
+            total_inflows,
+            total_outflows,
+            net_flow,
+            created_at
+        `)
+        .eq("financial_space_id", financialSpaceId)
         .is("archived_at", null)
-        .order("created_at", { ascending: true })
+        .order("created_at", { ascending: true });
 
     return { accounts: data, error };
 }
@@ -88,7 +102,7 @@ function isRealDate(value: unknown): value is string {
 
 function todayInMexico() {
     return new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Mexico_City",
+        timeZone: "America/Mazatlan",
     }).format(new Date());
 }
 
@@ -114,7 +128,7 @@ export async function GET() {
         return Response.json({ error: "No tienes una membresía activa." }, { status: 403 });
     }
 
-    const { accounts, error: accountsError } = await getAllActiveFinancialAccounts(
+    const { accounts, error: accountsError } = await getAccountBalances(
         supabase,
         membership.financial_space_id
     );
@@ -123,28 +137,7 @@ export async function GET() {
         return Response.json({ error: accountsError.message ?? "No se pudo obtener tus cuentas." }, { status: 500 });
     }
 
-    // Sin movimientos ligados a la cuenta, el mes queda en cero.
-    const monthIncome = 0;
-    const monthIncomeCount = 0;
-    const monthExpense = 0;
-    const monthExpenseCount = 0;
-
-    const accountsCurrentBalance = accounts?.map(a => {
-        const openingBalance = Number(a.opening_balance);
-        const safeOpeningBalance = Number.isFinite(openingBalance) ? openingBalance : 0;
-
-        return {
-            ...a,
-            opening_balance: safeOpeningBalance,
-            current_balance: safeOpeningBalance + monthIncome - monthExpense,
-            month_income: monthIncome,
-            month_income_count: monthIncomeCount,
-            month_expense: monthExpense,
-            month_expense_count: monthExpenseCount,
-        };
-    })
-
-    return Response.json({ accountsCurrentBalance }, { status: 200 });
+    return Response.json({ accountsCurrentBalance: accounts }, { status: 200 });
 }
 
 export async function POST(request: NextRequest) {
@@ -190,7 +183,6 @@ export async function POST(request: NextRequest) {
         || !isValidType(body.type)
         || !isMoneyAmount(body.opening_balance)
         || !isRealDate(body.opening_balance_date)
-        || body.currency !== "MXN"
     ) {
         return Response.json({ error: "Datos de la cuenta no válidos." }, { status: 400 });
     }
@@ -203,13 +195,27 @@ export async function POST(request: NextRequest) {
         return Response.json({ error: "La fecha del saldo no puede ser futura." }, { status: 400 });
     }
 
-    const institutionName = body.institution ? body.institution : null
+    let institutionName: string | null = null;
 
-    const getLastFour = body.type === "bank"
-        ? body.last_four
-        : body.type === "savings"
-            ? body.last_four
-            : null;
+    if (body.type !== "cash" && body.institution != null && body.institution !== "") {
+        if (!isCorrectInstitution(body.institution)) {
+            return Response.json({ error: "La institución no es válida." }, { status: 400 });
+        }
+
+        institutionName = body.institution.trim();
+    }
+
+    let lastFour: string | null = null;
+
+    if (body.type === "bank" || body.type === "savings") {
+        if (body.last_four != null && body.last_four !== "") {
+            if (!isValidFourDigits(body.last_four)) {
+                return Response.json({ error: "La terminación debe contener cuatro dígitos." }, { status: 400 });
+            }
+
+            lastFour = body.last_four;
+        }
+    }
 
     // Crear la cuenta
     const { data: account, error: accountError } = await supabase
@@ -217,19 +223,27 @@ export async function POST(request: NextRequest) {
         .insert([
             {
                 financial_space_id: financialSpaceId,
-                name: body.name,
+                name: body.name.trim(),
                 institution: institutionName,
                 currency: body.currency,
                 type: body.type,
-                last_four: getLastFour,
+                last_four: lastFour,
                 opening_balance: body.opening_balance,
                 opening_balance_date: body.opening_balance_date,
             },
         ])
+        .select()
         .single();
 
     if (accountError) {
-        return Response.json({ error: accountError.message ?? "Error al registrar la cuenta" }, { status: 500 });
+        if (accountError.code === "23505") {
+            return Response.json(
+                { error: "Ya tienes una cuenta activa con ese nombre." },
+                { status: 409 }
+            );
+        }
+
+        return Response.json({ error: "Error al registrar la cuenta." }, { status: 500 });
     }
 
     return Response.json({ account }, { status: 201 });

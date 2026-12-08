@@ -25,7 +25,10 @@ export const metadata: Metadata = {
   description:
     "Software contable SaaS para la gestión financiera de tu negocio",
   manifest: "/manifest.json",
-  themeColor: "#46E24D",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f6f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
   appleWebApp: {
     capable: true,
     title: "Finnancer",

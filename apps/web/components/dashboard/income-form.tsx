@@ -260,7 +260,7 @@ function CampoInput({
           id={campo.id}
           type={campo.type ?? "text"}
           required={campo.required}
-          inputMode={campo.type === "date" ? undefined : "decimal"}
+          inputMode={campo.id === "expense-amount" ? "decimal" : undefined}
           placeholder={campo.placeholder}
           className={inputClasses}
           value={value}

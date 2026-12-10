@@ -9,6 +9,8 @@ import {
   ArrowUpRight,
   Banknote,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   Clock,
   Landmark,
@@ -209,6 +211,13 @@ export function AccountDetail({
   const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
   const [accountTransactions, setAccountTransactions] = useState<TransactionView[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const itemsPerPage = 5;
+  const totalPages = Math.max(1, Math.ceil(accountTransactions.length / itemsPerPage));
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedTransactions = accountTransactions.slice(startIndex, endIndex);
 
   useEffect(() => {
     let active = true;
@@ -216,8 +225,11 @@ export function AccountDetail({
     async function getTransactions() {
       try {
         setLoading(true);
+        setCurrentPage(1);
         const response = await getTransactionsFromAccount(account.id);
         if (!active) return;
+        console.log("Saldo inicial, y fecha del saldo:", account.opening_balance, account.opening_balance_date);
+        console.log("Movimientos de esta cuenta", response.transactions);
         setAccountTransactions(response.transactions);
       } catch {
         if (!active) return;
@@ -233,6 +245,14 @@ export function AccountDetail({
       active = false;
     };
   }, [account.id]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const transactionsOrderByDate = accountTransactions.sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
 
   const countTotalIncomes = getAllTransactionsType(accountTransactions, "income", "collected");
   const totalIncomes = getTotalMountTransactions(countTotalIncomes);
@@ -384,7 +404,7 @@ export function AccountDetail({
                     {loading ? (
                       <RecentMovementsSkeleton />
                     ) : (
-                      accountTransactions.map((row) => {
+                      paginatedTransactions.map((row) => {
                         const amount = amountForAccount(row, account.id);
                         return (
                           <tr
@@ -432,6 +452,54 @@ export function AccountDetail({
                   </tbody>
                 </table>
               </div>
+
+              <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                {loading ? (
+                  <Skeleton width={148} height={12} radius={6} />
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Mostrando{" "}
+                    {accountTransactions.length > 0 ? startIndex + 1 : "0"}–
+                    {Math.min(endIndex, accountTransactions.length)} de{" "}
+                    {accountTransactions.length} movimientos
+                  </p>
+                )}
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={loading || currentPage === 1}
+                    onClick={() => setCurrentPage((prev) => prev - 1)}
+                    aria-label="Página anterior"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  {Array.from({ length: totalPages }, (_, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setCurrentPage(index + 1)}
+                      className={`${
+                        currentPage === index + 1
+                          ? "border-muted bg-overlay-strong text-muted-foreground/80"
+                          : "border-border bg-white text-muted-foreground"
+                      } grid h-8 w-8 place-items-center rounded-lg border text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50`}
+                    >
+                      {index + 1}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={loading || currentPage >= totalPages}
+                    onClick={() => setCurrentPage((prev) => prev + 1)}
+                    aria-label="Página siguiente"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -439,7 +507,14 @@ export function AccountDetail({
 
       <div className="mt-5 grid items-stretch gap-4 lg:grid-cols-5">
         <div className="h-full lg:col-span-3">
-          <BalanceEvolutionChart />
+          <BalanceEvolutionChart
+            accountId={account.id}
+            openingBalance={account.opening_balance}
+            openingBalanceDate={account.opening_balance_date}
+            currentBalance={account.current_balance}
+            currency={account.currency}
+            accountTransactions={transactionsOrderByDate}
+          />
         </div>
         <section className="h-full rounded-2xl border border-border bg-surface lg:col-span-2">
         <div className="border-b border-border px-5 py-4">

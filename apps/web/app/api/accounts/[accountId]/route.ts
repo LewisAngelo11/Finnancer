@@ -70,8 +70,7 @@ async function getRecentAccountTransactions(
         .in("status", ["collected", "paid", "completed"])
         .lte("occurred_at", new Date().toISOString())
         .order("occurred_at", { ascending: false })
-        .order("id", { ascending: false })
-        .limit(10);
+        .order("id", { ascending: false });
 
     return { transactions: data, error };
 }

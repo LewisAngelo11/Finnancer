@@ -1,20 +1,18 @@
 "use client";
 
+import { TransactionView } from "@/lib/services/accounts";
 import { ChevronDown } from "lucide-react";
 import { useId } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-const previewSeries = [
-  { date: "20 sep", balance: 1280 },
-  { date: "23 sep", balance: 1410 },
-  { date: "27 sep", balance: 1360 },
-  { date: "30 sep", balance: 1540 },
-  { date: "4 oct", balance: 1680 },
-  { date: "7 oct", balance: 1590 },
-  { date: "11 oct", balance: 1820 },
-  { date: "14 oct", balance: 2050 },
-  { date: "18 oct", balance: 2340 },
-];
+type BalanceEvolutionProp = {
+  accountId: string;
+  openingBalance: number;
+  openingBalanceDate: string;
+  currentBalance: number;
+  currency: string;
+  accountTransactions: TransactionView[];
+}
 
 const axisTick = { fill: "var(--subtle)", fontSize: 11 };
 
@@ -40,8 +38,61 @@ function formatTooltipAmount(value: unknown) {
   }).format(amount);
 }
 
-export function BalanceEvolutionChart() {
+function buildBalanceSeries({
+  accountId,
+  openingBalance,
+  openingBalanceDate,
+  accountTransactions,
+}: {
+  accountId: string;
+  openingBalance: number;
+  openingBalanceDate: string;
+  accountTransactions: TransactionView[];
+}) {
+  const formatLabel = (iso: string) =>
+    new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short" }).format(
+      new Date(iso.includes("T") ? iso : `${iso}T00:00:00`)
+    );
+
+  const points = [
+    { date: formatLabel(openingBalanceDate), balance: openingBalance },
+  ];
+
+  let running = openingBalance;
+
+  // ya vienen ordenados ASC desde el padre; si no, copia y ordena
+  for (const tx of accountTransactions) {
+    const isInflow =
+      (tx.type === "income" && tx.status === "collected") ||
+      (tx.type === "transfer" &&
+        tx.to_account_id === accountId &&
+        tx.status === "completed");
+
+    const isOutflow =
+      (tx.type === "expense" && tx.status === "paid") ||
+      (tx.type === "transfer" &&
+        tx.from_account_id === accountId &&
+        tx.status === "completed");
+
+    if (!isInflow && !isOutflow) continue;
+
+    running += isInflow ? tx.amount : -tx.amount;
+    points.push({ date: formatLabel(tx.occurred_at), balance: running });
+  }
+
+  return points;
+}
+
+export function BalanceEvolutionChart({ accountId, openingBalance, openingBalanceDate, currentBalance, currency, accountTransactions }: BalanceEvolutionProp) {
   const gradientId = useId().replace(/:/g, "");
+
+  const series = buildBalanceSeries({
+    accountId,
+    openingBalance,
+    openingBalanceDate,
+    accountTransactions,
+  });
+
 
   return (
     <section className="flex h-full flex-col rounded-2xl border border-border bg-surface p-3 sm:p-6">
@@ -55,7 +106,7 @@ export function BalanceEvolutionChart() {
 
       <div className="mt-4 min-h-52 flex-1">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={previewSeries} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
+          <AreaChart data={series} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.35} />

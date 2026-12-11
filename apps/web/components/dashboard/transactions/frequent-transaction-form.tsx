@@ -1,23 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   BookmarkPlus,
   Check,
+  CheckCircle,
   CheckCircle2,
   Clock,
   CreditCard,
   DollarSign,
   Hash,
+  Loader2,
   MessageSquareText,
   PenLine,
   Tag,
   Truck,
   User,
   Wallet,
+  XCircle,
 } from "lucide-react";
+import toast from "react-hot-toast";
 
 import { Select } from "../../ui/select";
 import { listContacts, type ContactRecord } from "@/lib/services/contacts";
@@ -28,6 +32,14 @@ import {
 import { categoriaFromRecord, type Categoria } from "../category-form-dialog";
 import { categoriesOf, listCategories } from "@/lib/services/categories";
 import { ApiError } from "@/lib/services/api";
+import {
+  createFrequentTransaction,
+  updateFrequentTransaction,
+  type FrequentDefaultStatus,
+  type FrequentTransactionInput,
+  type FrequentTransactionRecord,
+  type FrequentTransactionUpdateInput,
+} from "@/lib/services/frequent-transactions";
 
 const FORMAS_DE_PAGO = [
   { value: "cash", label: "Efectivo" },
@@ -55,6 +67,13 @@ const inputClasses =
 const labelClasses =
   "mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground";
 
+const STATUS_LABEL: Record<FrequentDefaultStatus, string> = {
+  collected: "Cobrado",
+  paid: "Pagado",
+  completed: "Completada",
+  pending: "Pendiente",
+};
+
 const COPY: Record<
   FrequentTransactionKind,
   {
@@ -68,7 +87,7 @@ const COPY: Record<
   }
 > = {
   income: {
-    backLabel: "Volver a nuevo ingreso",
+    backLabel: "Volver a ingresos",
     title: "Nueva transacción frecuente",
     subtitle:
       "Guarda un atajo de ingreso para registrar más rápido la próxima vez.",
@@ -78,7 +97,7 @@ const COPY: Record<
     submitLabel: "Guardar frecuente",
   },
   expense: {
-    backLabel: "Volver a nuevo gasto",
+    backLabel: "Volver a gastos",
     title: "Nueva transacción frecuente",
     subtitle:
       "Guarda un atajo de gasto para registrar más rápido la próxima vez.",
@@ -88,7 +107,7 @@ const COPY: Record<
     submitLabel: "Guardar frecuente",
   },
   transfer: {
-    backLabel: "Volver a transferencia",
+    backLabel: "Volver a transferencias",
     title: "Nueva transacción frecuente",
     subtitle:
       "Guarda un atajo de transferencia para mover fondos más rápido después.",
@@ -99,39 +118,95 @@ const COPY: Record<
   },
 };
 
+function isFormaPago(value: unknown): value is FormaPago {
+  return value === "cash"
+    || value === "bank_transfer"
+    || value === "debit_card"
+    || value === "other";
+}
+
+function initialDefaultStatus(
+  kind: FrequentTransactionKind,
+  frequent?: FrequentTransactionRecord | null,
+): FrequentDefaultStatus {
+  if (frequent?.default_status) return frequent.default_status;
+  if (kind === "income") return "collected";
+  if (kind === "expense") return "paid";
+  return "completed";
+}
+
+function initialAccountId(
+  kind: FrequentTransactionKind,
+  frequent?: FrequentTransactionRecord | null,
+) {
+  if (!frequent) return "";
+  if (kind === "income") return frequent.to_account_id ?? "";
+  if (kind === "expense") return frequent.from_account_id ?? "";
+  return "";
+}
+
 type FrequentTransactionFormProps = {
   kind: FrequentTransactionKind;
+  frequentTransaction?: FrequentTransactionRecord | null;
   onCancel?: () => void;
+  onSuccess?: () => void;
 };
 
 export function FrequentTransactionForm({
   kind,
+  frequentTransaction = null,
   onCancel,
+  onSuccess,
 }: FrequentTransactionFormProps) {
   const copy = COPY[kind];
+  const editing = frequentTransaction !== null;
+
+  const [nameFrequent, setNameFrequent] = useState(frequentTransaction?.name ?? "");
+  const [concept, setConcept] = useState(frequentTransaction?.concept ?? "");
+  const [formaPago, setFormaPago] = useState<FormaPago>(
+    isFormaPago(frequentTransaction?.payment_method)
+      ? frequentTransaction.payment_method
+      : "cash",
+  );
+  const [amount, setAmount] = useState(
+    frequentTransaction?.default_amount != null
+      ? String(frequentTransaction.default_amount)
+      : "",
+  );
+  const [referencia, setReferencia] = useState(frequentTransaction?.reference ?? "");
+  const [cuentaOrigenId, setCuentaOrigenId] = useState(
+    frequentTransaction?.from_account_id ?? "",
+  );
+  const [cuentaDestinoId, setCuentaDestinoId] = useState(
+    frequentTransaction?.to_account_id ?? "",
+  );
+  const [categories, setCategories] = useState<Categoria[]>([]);
   const [contacts, setContacts] = useState<ContactRecord[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
-  const [categories, setCategories] = useState<Categoria[]>([]);
-  const [formaPago, setFormaPago] = useState<FormaPago>("cash");
-  const [cuentaId, setCuentaId] = useState("");
-  const [cuentaOrigenId, setCuentaOrigenId] = useState("");
-  const [cuentaDestinoId, setCuentaDestinoId] = useState("");
-  const [estadoIngreso, setEstadoIngreso] = useState<"Cobrado" | "Pendiente">(
-    "Cobrado",
+  const [cuentaId, setCuentaId] = useState(initialAccountId(kind, frequentTransaction));
+  const [contactoId, setContactoId] = useState(frequentTransaction?.contact_id ?? "");
+  const [categoriaId, setCategoriaId] = useState(frequentTransaction?.category_id ?? "");
+  const [notas, setNotas] = useState(frequentTransaction?.notes ?? "");
+  const [defaultStatus, setDefaultStatus] = useState<FrequentDefaultStatus>(
+    initialDefaultStatus(kind, frequentTransaction),
   );
-  const [estadoGasto, setEstadoGasto] = useState<"Pagado" | "Pendiente">(
-    "Pagado",
+  const [usarMontoPorDefecto, setUsarMontoPorDefecto] = useState(
+    frequentTransaction?.default_amount != null,
   );
-  const [estadoTransfer, setEstadoTransfer] = useState<
-    "Completada" | "Pendiente"
-  >("Completada");
-  const [usarMontoPorDefecto, setUsarMontoPorDefecto] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const tiposCompatibles = CUENTAS_COMPATIBLES[formaPago];
   const cuentasDisponibles = accounts.filter((cuenta) =>
     tiposCompatibles.includes(cuenta.type as never),
   );
+
+  const statusOptions =
+    kind === "income"
+      ? (["collected", "pending"] as const)
+      : kind === "expense"
+        ? (["paid", "pending"] as const)
+        : (["completed", "pending"] as const);
 
   const contactOptions = useMemo(() => {
     if (kind === "income") {
@@ -171,9 +246,9 @@ export function FrequentTransactionForm({
 
   const muestraCuenta =
     kind === "income"
-      ? estadoIngreso === "Cobrado"
+      ? defaultStatus === "collected"
       : kind === "expense"
-        ? estadoGasto === "Pagado"
+        ? defaultStatus === "paid"
         : false;
 
   useEffect(() => {
@@ -184,9 +259,7 @@ export function FrequentTransactionForm({
         const [contactos, cuentas, categorias] = await Promise.all([
           kind === "transfer" ? Promise.resolve([]) : listContacts(),
           listFinancialAccounts(),
-          kind === "transfer"
-            ? Promise.resolve([])
-            : listCategories(),
+          kind === "transfer" ? Promise.resolve([]) : listCategories(),
         ]);
 
         if (!active) return;
@@ -204,11 +277,14 @@ export function FrequentTransactionForm({
           );
         }
 
-        if (cuentas.length >= 1) {
-          setCuentaOrigenId((prev) => prev || cuentas[0].id);
-        }
-        if (cuentas.length >= 2) {
-          setCuentaDestinoId((prev) => prev || cuentas[1].id);
+        if (!editing) {
+          if (cuentas.length >= 1) {
+            setCuentaOrigenId((prev) => prev || cuentas[0].id);
+            setCuentaId((prev) => prev || cuentas[0].id);
+          }
+          if (cuentas.length >= 2) {
+            setCuentaDestinoId((prev) => prev || cuentas[1].id);
+          }
         }
       } catch (error: unknown) {
         if (!active) return;
@@ -224,14 +300,161 @@ export function FrequentTransactionForm({
     return () => {
       active = false;
     };
-  }, [kind]);
+  }, [kind, editing]);
+
+  const resetValuesForm = () => {
+    setNameFrequent("");
+    setConcept("");
+    setFormaPago("cash");
+    setAmount("");
+    setReferencia("");
+    setCuentaOrigenId(accounts[0]?.id ?? "");
+    setCuentaDestinoId(accounts[1]?.id ?? accounts[0]?.id ?? "");
+    setCuentaId(accounts[0]?.id ?? "");
+    setContactoId("");
+    setCategoriaId("");
+    setNotas("");
+    setDefaultStatus(
+      kind === "income" ? "collected" : kind === "expense" ? "paid" : "completed",
+    );
+    setUsarMontoPorDefecto(false);
+  };
+
+  const buildPayload = (): FrequentTransactionInput | null => {
+    const notes = notas.trim() ? notas.trim() : null;
+    const reference = referencia.trim() ? referencia.trim() : null;
+    const defaultAmount = usarMontoPorDefecto
+      ? Number(amount.replace(/[^\d.]/g, ""))
+      : null;
+
+    if (
+      usarMontoPorDefecto
+      && (defaultAmount === null || !Number.isFinite(defaultAmount) || defaultAmount <= 0)
+    ) {
+      setLoadError("El monto por defecto debe ser mayor a 0.");
+      return null;
+    }
+
+    if (kind === "transfer") {
+      const fromAccountId = cuentaOrigenId.trim() || null;
+      const toAccountId = cuentaDestinoId.trim() || null;
+
+      if (defaultStatus === "completed") {
+        if (!fromAccountId || !toAccountId || fromAccountId === toAccountId) {
+          setLoadError("Elige cuentas de origen y destino distintas.");
+          return null;
+        }
+      }
+
+      return {
+        name: nameFrequent.trim(),
+        type: kind,
+        concept: concept.trim(),
+        payment_method: null,
+        default_amount: defaultAmount,
+        reference,
+        from_account_id: fromAccountId,
+        to_account_id: toAccountId,
+        contact_id: null,
+        category_id: null,
+        default_status: defaultStatus,
+        notes,
+      };
+    }
+
+    if (!categoriaId.trim()) {
+      setLoadError("La categoría es requerida.");
+      return null;
+    }
+
+    if (kind === "income" && !contactoId.trim()) {
+      setLoadError("El cliente es requerido.");
+      return null;
+    }
+
+    const accountId = muestraCuenta && cuentaId.trim() ? cuentaId.trim() : null;
+    if (muestraCuenta && !accountId) {
+      setLoadError("La cuenta es requerida para un estado liquidado.");
+      return null;
+    }
+
+    return {
+      name: nameFrequent.trim(),
+      type: kind,
+      concept: concept.trim(),
+      payment_method: formaPago,
+      default_amount: defaultAmount,
+      reference: null,
+      from_account_id: kind === "expense" ? accountId : null,
+      to_account_id: kind === "income" ? accountId : null,
+      contact_id: contactoId.trim() || null,
+      category_id: categoriaId.trim(),
+      default_status: defaultStatus,
+      notes,
+    };
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setLoadError("");
+
+    const body = buildPayload();
+    if (!body) return;
+
+    try {
+      setLoading(true);
+
+      if (editing && frequentTransaction) {
+        const updateBody: FrequentTransactionUpdateInput = {
+          name: body.name,
+          concept: body.concept,
+          payment_method: body.payment_method,
+          default_amount: body.default_amount,
+          reference: body.reference,
+          from_account_id: body.from_account_id,
+          to_account_id: body.to_account_id,
+          contact_id: body.contact_id,
+          category_id: body.category_id,
+          default_status: body.default_status,
+          notes: body.notes,
+          archived_at: frequentTransaction.archived_at,
+        };
+
+        await updateFrequentTransaction(frequentTransaction.id, updateBody);
+        toast.success("¡Transacción frecuente actualizada con éxito!", {
+          icon: <CheckCircle className="h-5 w-5 text-primary" />,
+        });
+      } else {
+        await createFrequentTransaction(body);
+        toast.success("¡Transacción frecuente creada con éxito!", {
+          icon: <CheckCircle className="h-5 w-5 text-primary" />,
+        });
+        resetValuesForm();
+      }
+
+      onSuccess?.();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        toast.error(error.message, {
+          icon: <XCircle className="h-5 w-5 text-red-400" />,
+        });
+      } else {
+        toast.error("No se pudo guardar la transacción frecuente.", {
+          icon: <XCircle className="h-5 w-5 text-red-400" />,
+        });
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <>
       <button
         type="button"
         onClick={onCancel}
-        className="inline-flex items-center gap-2 text-sm font-medium text-subtle transition-colors hover:text-foreground"
+        disabled={loading}
+        className="inline-flex items-center gap-2 text-sm font-medium text-subtle transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
       >
         <ArrowLeft className="h-4 w-4" />
         {copy.backLabel}
@@ -242,13 +465,13 @@ export function FrequentTransactionForm({
           Transacciones frecuentes
         </p>
         <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">
-          {copy.title}
+          {editing ? "Editar transacción frecuente" : copy.title}
         </h1>
         <p className="mt-1 text-sm text-subtle">{copy.subtitle}</p>
       </div>
 
       <form
-        onSubmit={(event) => event.preventDefault()}
+        onSubmit={handleSubmit}
         className="mt-8 rounded-2xl border border-border bg-surface p-6 sm:p-8"
       >
         <div className="space-y-5">
@@ -264,6 +487,8 @@ export function FrequentTransactionForm({
                 required
                 placeholder={copy.namePlaceholder}
                 className={inputClasses}
+                value={nameFrequent}
+                onChange={(e) => setNameFrequent(e.target.value)}
               />
             </div>
             <p className="mt-2 text-xs leading-relaxed text-subtle">
@@ -287,6 +512,8 @@ export function FrequentTransactionForm({
                 required
                 placeholder={copy.conceptPlaceholder}
                 className={inputClasses}
+                value={concept}
+                onChange={(e) => setConcept(e.target.value)}
               />
             </div>
           </div>
@@ -303,7 +530,7 @@ export function FrequentTransactionForm({
                 <Select
                   id={`${kind}-frequent-origin`}
                   label="Cuenta de origen"
-                  required
+                  required={defaultStatus === "completed"}
                   value={cuentaOrigenId}
                   onValueChange={(value) => {
                     setCuentaOrigenId(value);
@@ -324,7 +551,7 @@ export function FrequentTransactionForm({
                 <Select
                   id={`${kind}-frequent-destination`}
                   label="Cuenta destino"
-                  required
+                  required={defaultStatus === "completed"}
                   value={cuentaDestinoId}
                   onValueChange={setCuentaDestinoId}
                   options={opcionesDestino}
@@ -334,7 +561,7 @@ export function FrequentTransactionForm({
               </div>
             </div>
           ) : (
-            <div className="flex flex-col lg:flex-row justify-between gap-5">
+            <div className="flex flex-col justify-between gap-5 lg:flex-row">
               <div className="w-full">
                 <label
                   htmlFor={`${kind}-frequent-payment`}
@@ -373,6 +600,8 @@ export function FrequentTransactionForm({
                   id={`${kind}-frequent-contact`}
                   label={kind === "income" ? "Cliente" : "Proveedor"}
                   required={kind === "income"}
+                  value={contactoId}
+                  onValueChange={setContactoId}
                   options={contactOptions}
                   icon={kind === "income" ? User : Truck}
                   disabled={contactOptions.length === 0}
@@ -381,13 +610,18 @@ export function FrequentTransactionForm({
             </div>
           )}
 
-          <div className="flex flex-col lg:flex-row justify-between space-y-3 gap-5">
+          <div className="flex flex-col justify-between gap-5 space-y-3 lg:flex-row">
             <button
               type="button"
               role="switch"
               aria-checked={usarMontoPorDefecto}
-              onClick={() => setUsarMontoPorDefecto((prev) => !prev)}
-              className={`flex w-full lg:w-1/2 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+              onClick={() => {
+                setUsarMontoPorDefecto((prev) => {
+                  if (prev) setAmount("");
+                  return !prev;
+                });
+              }}
+              className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors lg:w-1/2 ${
                 usarMontoPorDefecto
                   ? "border-primary/25 bg-primary/10"
                   : "border-border bg-overlay hover:border-border"
@@ -446,6 +680,8 @@ export function FrequentTransactionForm({
                   disabled={!usarMontoPorDefecto}
                   inputMode="decimal"
                   placeholder="0,00"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
                   className={`${inputClasses} disabled:cursor-not-allowed ${
                     kind === "transfer" ? "font-semibold tabular-nums" : ""
                   }`}
@@ -460,66 +696,65 @@ export function FrequentTransactionForm({
           </div>
 
           {kind === "income" || kind === "expense" ? (
-            <>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor={`${kind}-frequent-category`}
-                    className={labelClasses}
-                  >
-                    Categoría
-                  </label>
-                  <Select
-                    id={`${kind}-frequent-category`}
-                    label="Categoría"
-                    required
-                    options={categoryOptions}
-                    icon={Tag}
-                    disabled={categoryOptions.length === 0}
-                  />
-                </div>
-
-                <AnimatePresence initial={false}>
-                  {muestraCuenta ? (
-                    <motion.div
-                      key="cuenta"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                    >
-                      <label
-                        htmlFor={`${kind}-frequent-account`}
-                        className={labelClasses}
-                      >
-                        Cuenta
-                      </label>
-                      <Select
-                        id={`${kind}-frequent-account`}
-                        label="Cuenta"
-                        required
-                        value={cuentaId}
-                        onValueChange={setCuentaId}
-                        options={accountOptions}
-                        icon={Wallet}
-                        disabled={accountOptions.length === 0}
-                      />
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="sin-cuenta"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      className="self-end"
-                    >
-                      <p className="rounded-xl border border-border bg-overlay px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-                        {kind === "income"
-                          ? "Sin cuenta por defecto mientras el frecuente quede en Pendiente."
-                          : "Sin cuenta por defecto mientras el frecuente quede en Pendiente."}
-                      </p>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor={`${kind}-frequent-category`}
+                  className={labelClasses}
+                >
+                  Categoría
+                </label>
+                <Select
+                  id={`${kind}-frequent-category`}
+                  label="Categoría"
+                  required
+                  value={categoriaId}
+                  onValueChange={setCategoriaId}
+                  options={categoryOptions}
+                  icon={Tag}
+                  disabled={categoryOptions.length === 0}
+                />
               </div>
-            </>
+
+              <AnimatePresence initial={false}>
+                {muestraCuenta ? (
+                  <motion.div
+                    key="cuenta"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                  >
+                    <label
+                      htmlFor={`${kind}-frequent-account`}
+                      className={labelClasses}
+                    >
+                      Cuenta
+                    </label>
+                    <Select
+                      id={`${kind}-frequent-account`}
+                      label="Cuenta"
+                      required
+                      value={cuentaId}
+                      onValueChange={setCuentaId}
+                      options={accountOptions}
+                      icon={Wallet}
+                      disabled={accountOptions.length === 0}
+                    />
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key="sin-cuenta"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="self-end"
+                  >
+                    <p className="rounded-xl border border-border bg-overlay px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+                      Sin cuenta por defecto mientras el frecuente quede en
+                      Pendiente.
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           ) : (
             <div>
               <label
@@ -536,6 +771,8 @@ export function FrequentTransactionForm({
                   type="text"
                   placeholder="Ej. SPEI-000000"
                   className={inputClasses}
+                  value={referencia}
+                  onChange={(e) => setReferencia(e.target.value)}
                 />
               </div>
             </div>
@@ -544,75 +781,29 @@ export function FrequentTransactionForm({
           <div className="flex w-full flex-col justify-end">
             <span className={labelClasses}>Estado por defecto</span>
             <div className="grid max-w-md grid-cols-2 gap-2">
-              {kind === "income"
-                ? (["Cobrado", "Pendiente"] as const).map((option) => {
-                    const Icon = option === "Cobrado" ? CheckCircle2 : Clock;
-                    const active = estadoIngreso === option;
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setEstadoIngreso(option)}
-                        className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
-                          active
-                            ? "border-transparent bg-primary/10 text-primary ring-1 ring-primary/25"
-                            : "border-border bg-overlay text-subtle hover:text-foreground"
-                        }`}
-                      >
-                            <Icon className="h-4 w-4" />
-                        {option}
-                      </button>
-                    );
-                  })
-                : null}
-              {kind === "expense"
-                ? (["Pagado", "Pendiente"] as const).map((option) => {
-                    const Icon = option === "Pagado" ? CheckCircle2 : Clock;
-                    const active = estadoGasto === option;
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setEstadoGasto(option)}
-                        className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
-                          active
-                            ? "border-transparent bg-primary/10 text-primary ring-1 ring-primary/25"
-                            : "border-border bg-overlay text-subtle hover:text-foreground"
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" />
-                        {option}
-                      </button>
-                    );
-                  })
-                : null}
-              {kind === "transfer"
-                ? (["Completada", "Pendiente"] as const).map((option) => {
-                    const Icon = option === "Completada" ? CheckCircle2 : Clock;
-                    const active = estadoTransfer === option;
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setEstadoTransfer(option)}
-                        className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
-                          active
-                            ? "border-transparent bg-primary/10 text-primary ring-1 ring-primary/25"
-                            : "border-border bg-overlay text-subtle hover:text-foreground"
-                        }`}
-                      >
-                        <Icon className="h-4 w-4" />
-                        {option}
-                      </button>
-                    );
-                  })
-                : null}
+              {statusOptions.map((option) => {
+                const Icon = option === "pending" ? Clock : CheckCircle2;
+                const active = defaultStatus === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setDefaultStatus(option)}
+                    className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium transition-colors ${
+                      active
+                        ? "border-transparent bg-primary/10 text-primary ring-1 ring-primary/25"
+                        : "border-border bg-overlay text-subtle hover:text-foreground"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {STATUS_LABEL[option]}
+                  </button>
+                );
+              })}
             </div>
           </div>
-          
+
           <div>
             <label htmlFor={`${kind}-frequent-notes`} className={labelClasses}>
               Descripción / notas{" "}
@@ -625,6 +816,8 @@ export function FrequentTransactionForm({
                 rows={3}
                 placeholder={copy.notesPlaceholder}
                 className="w-full resize-none bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-faint"
+                value={notas}
+                onChange={(e) => setNotas(e.target.value)}
               />
             </div>
           </div>
@@ -645,16 +838,27 @@ export function FrequentTransactionForm({
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground"
+            disabled={loading}
+            className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
+            disabled={loading}
+            className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <Check className="h-4 w-4" />
-            {copy.submitLabel}
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Guardando…
+              </>
+            ) : (
+              <>
+                <Check className="h-4 w-4" />
+                {copy.submitLabel}
+              </>
+            )}
           </button>
         </div>
       </form>

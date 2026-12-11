@@ -31,8 +31,8 @@ export function CategoriesTable({
 }: {
   categorias: Categoria[];
   loading?: boolean;
-  onView: (categoria: Categoria) => void;
-  onEdit: (categoria: Categoria) => void;
+  onView: (categoria: Categoria, trigger: HTMLElement) => void;
+  onEdit: (categoria: Categoria, trigger: HTMLElement) => void;
   onArchive: (categoria: Categoria) => void;
 }) {
   const reduceMotion = useReducedMotion();
@@ -75,7 +75,7 @@ export function CategoriesTable({
         </AnimatePresence>
       </div>
 
-      <div className="max-w-full max-h-80 overflow-x-auto">
+      <div className="max-h-80 max-w-full overflow-x-auto">
         <table className="w-full min-w-140 text-left text-sm">
           <thead>
             <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">
@@ -95,25 +95,25 @@ export function CategoriesTable({
                 transition={fade}
                 className="divide-y divide-border"
               >
-              {Array.from({ length: 3 }, (_, index) => (
-                <tr key={index}>
-                  <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <Skeleton width={36} height={36} radius={12} />
-                      <Skeleton width={128} height={14} />
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <Skeleton width={220} height={14} />
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <Skeleton width={72} height={24} radius={999} />
-                  </td>
-                  <td className="px-3 py-3.5">
-                    <Skeleton width={32} height={32} radius={8} />
-                  </td>
-                </tr>
-              ))}
+                {Array.from({ length: 3 }, (_, index) => (
+                  <tr key={index}>
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <Skeleton width={36} height={36} radius={12} />
+                        <Skeleton width={128} height={14} />
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Skeleton width={220} height={14} />
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <Skeleton width={72} height={24} radius={999} />
+                    </td>
+                    <td className="px-3 py-3.5">
+                      <Skeleton width={32} height={32} radius={8} />
+                    </td>
+                  </tr>
+                ))}
               </motion.tbody>
             ) : (
               <motion.tbody
@@ -124,46 +124,84 @@ export function CategoriesTable({
                 transition={fade}
                 className="divide-y divide-border"
               >
-            {categorias.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-5 py-10 text-center text-sm text-subtle">
-                  Aún no tienes categorías personalizadas.
-                </td>
-              </tr>
-            ) : categorias.map((categoria, index) => (
-              <tr
-                key={categoria.id ?? categoria.nombre}
-                className="transition-colors hover:bg-overlay-soft"
-              >
-                <td className="px-5 py-3.5">
-                  <div className="flex items-center gap-3">
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                      <Tags className="h-4 w-4" />
-                    </span>
-                    <span className="whitespace-nowrap font-medium text-foreground">
-                      {categoria.nombre}
-                    </span>
-                  </div>
-                </td>
-                <td className="px-5 py-3.5 text-muted-foreground">
-                  {categoria.descripcion || <span className="text-faint">—</span>}
-                </td>
-                <td className="whitespace-nowrap px-5 py-3.5">
-                  <TipoBadge tipo={categoria.tipo} />
-                </td>
-                <td className="px-3 py-3.5">
-                  <RowActionsMenu
-                    buttonLabel={`Acciones de ${categoria.nombre}`}
-                    opensUp={index > 0 || categorias.length - 1 === index}
-                    actions={[
-                      { label: "Ver categoría", icon: Eye, onSelect: () => onView(categoria) },
-                      { label: "Editar", icon: Pencil, onSelect: () => onEdit(categoria) },
-                      { label: "Archivar", icon: Archive, danger: true, onSelect: () => onArchive(categoria) },
-                    ]}
-                  />
-                </td>
-              </tr>
-            ))}
+                {categorias.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="px-5 py-10 text-center text-sm text-subtle"
+                    >
+                      Aún no tienes categorías personalizadas.
+                    </td>
+                  </tr>
+                ) : (
+                  categorias.map((categoria, index) => (
+                    <tr
+                      key={categoria.id ?? categoria.nombre}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Ver categoría ${categoria.nombre}`}
+                      onClick={(event) =>
+                        onView(categoria, event.currentTarget)
+                      }
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          onView(categoria, event.currentTarget);
+                        }
+                      }}
+                      className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                            <Tags className="h-4 w-4" />
+                          </span>
+                          <span className="whitespace-nowrap font-medium text-foreground">
+                            {categoria.nombre}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-muted-foreground">
+                        {categoria.descripcion || (
+                          <span className="text-faint">—</span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-5 py-3.5">
+                        <TipoBadge tipo={categoria.tipo} />
+                      </td>
+                      <td
+                        className="px-3 py-3.5"
+                        onClick={(event) => event.stopPropagation()}
+                        onKeyDown={(event) => event.stopPropagation()}
+                      >
+                        <RowActionsMenu
+                          buttonLabel={`Acciones de ${categoria.nombre}`}
+                          opensUp={
+                            index > 0 || categorias.length - 1 === index
+                          }
+                          actions={[
+                            {
+                              label: "Ver categoría",
+                              icon: Eye,
+                              onSelect: (trigger) => onView(categoria, trigger),
+                            },
+                            {
+                              label: "Editar",
+                              icon: Pencil,
+                              onSelect: (trigger) => onEdit(categoria, trigger),
+                            },
+                            {
+                              label: "Archivar",
+                              icon: Archive,
+                              danger: true,
+                              onSelect: () => onArchive(categoria),
+                            },
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  ))
+                )}
               </motion.tbody>
             )}
           </AnimatePresence>

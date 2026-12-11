@@ -7,6 +7,7 @@ import { ExpenseView } from "./expense-view";
 import { FrequentTransactionForm } from "../frequent-transaction-form";
 import { TransactionDetail } from "../transaction-detail";
 import type { TransactionRecord } from "@/lib/services/transactions";
+import type { FrequentTransactionRecord } from "@/lib/services/frequent-transactions";
 
 type ExpensesView = "lista" | "formulario" | "frecuente";
 
@@ -16,6 +17,8 @@ export function ExpensesPage() {
     useState<TransactionRecord | null>(null);
   const [editingTransaction, setEditingTransaction] =
     useState<TransactionRecord | null>(null);
+  const [editingFrequent, setEditingFrequent] =
+    useState<FrequentTransactionRecord | null>(null);
 
   function openCreateForm() {
     setViewingTransaction(null);
@@ -31,6 +34,21 @@ export function ExpensesPage() {
 
   function closeForm() {
     setEditingTransaction(null);
+    setView("lista");
+  }
+
+  function openCreateFrequent() {
+    setEditingFrequent(null);
+    setView("frecuente");
+  }
+
+  function openEditFrequent(frequent: FrequentTransactionRecord) {
+    setEditingFrequent(frequent);
+    setView("frecuente");
+  }
+
+  function closeFrequentForm() {
+    setEditingFrequent(null);
     setView("lista");
   }
 
@@ -60,7 +78,8 @@ export function ExpensesPage() {
         >
           <ExpenseView
             onNewExpense={openCreateForm}
-            onNewFrequent={() => setView("frecuente")}
+            onNewFrequent={openCreateFrequent}
+            onEditFrequent={openEditFrequent}
             onEditExpense={openEditForm}
             onViewTransaction={setViewingTransaction}
           />
@@ -76,12 +95,16 @@ export function ExpensesPage() {
           <ExpenseForm
             transaction={editingTransaction}
             onCancel={closeForm}
-            onCreateFrequent={() => setView("frecuente")}
+            onCreateFrequent={openCreateFrequent}
           />
         </motion.div>
       ) : (
         <motion.div
-          key="frecuente"
+          key={
+            editingFrequent
+              ? `edit-frequent-${editingFrequent.id}`
+              : "create-frequent"
+          }
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
@@ -89,7 +112,9 @@ export function ExpensesPage() {
         >
           <FrequentTransactionForm
             kind="expense"
-            onCancel={() => setView("formulario")}
+            frequentTransaction={editingFrequent}
+            onCancel={closeFrequentForm}
+            onSuccess={closeFrequentForm}
           />
         </motion.div>
       )}

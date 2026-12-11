@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Archive,
   ArrowUpRight,
   ArrowDownLeft,
   Bookmark,
@@ -29,12 +30,21 @@ import {
   type CategoryDialogMode,
   type CategoryDraft
 } from "../../category-form-dialog";
-import { listTransactions, PaymentMethod, transactionOf, TransactionStatus, TransactionType, type TransactionRecord } from "@/lib/services/transactions";
+import { listTransactions, transactionOf, type TransactionRecord } from "@/lib/services/transactions";
+import {
+  listFrequentTransactions,
+  type FrequentTransactionRecord,
+} from "@/lib/services/frequent-transactions";
 import { CategoriesTable } from "../../categories-table";
 import { ApiError } from "@/lib/services/api";
-import { createCategory, updateCategory, customCategoriesOf, listCategories, categoriesOf, CategoryRecord } from "@/lib/services/categories";
+import { createCategory, updateCategory, customCategoriesOf, listCategories, categoriesOf } from "@/lib/services/categories";
 import { formatDateTime } from "@/lib/utils/format-date";
 import { FinancialAccount, listFinancialAccounts } from "@/lib/services/accounts";
+import {
+  modalOriginFromElement,
+  type ModalOrigin,
+} from "../../../auth-modal-shell";
+import { RegisterFrequentTransactionModal } from "../register-frequent-transaction-modal";
 
 let stats = [
   {
@@ -198,6 +208,35 @@ function IncomesTableSkeleton() {
   );
 }
 
+function FrequentsTableSkeleton() {
+  return (
+    <>
+      {Array.from({ length: 5 }, (_, index) => (
+        <tr key={index}>
+          <td className="px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <Skeleton width={36} height={36} radius={12} />
+              <Skeleton width={148} height={14} />
+            </div>
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={132} height={14} />
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={112} height={14} />
+          </td>
+          <td className="px-5 py-3.5">
+            <Skeleton width={84} height={24} radius={999} />
+          </td>
+          <td className="px-3 py-3.5">
+            <Skeleton width={32} height={32} radius={8} />
+          </td>
+        </tr>
+      ))}
+    </>
+  );
+}
+
 function FilterSelect({
   placeholder,
   options,
@@ -226,33 +265,55 @@ function FilterSelect({
 export function IncomeView({
   onNewIncome,
   onNewFrequent,
+  onEditFrequent,
   onEditIncome,
   onViewTransaction,
 }: {
   onNewIncome?: () => void;
   onNewFrequent?: () => void;
+  onEditFrequent?: (frequent: FrequentTransactionRecord) => void;
   onEditIncome?: (transaction: TransactionRecord) => void;
   onViewTransaction?: (transaction: TransactionRecord) => void;
 }) {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+  const [frequentTransactions, setFrequentTransactions] = useState<FrequentTransactionRecord[]>([]);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [customCategories, setCustomCategories] = useState<Categoria[]>([]);
   const [cuentas, setCuentas] = useState<FinancialAccount[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadingTransactions, setLoadingTransactions] = useState(true);
+  const [loadingFrequents, setLoadingFrequents] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [categoryDialog, setCategoryDialog] = useState<{
     mode: CategoryDialogMode;
     categoria?: Categoria;
   } | null>(null);
+  const [categoryOrigin, setCategoryOrigin] = useState<ModalOrigin | null>(null);
+  const [categoryOpen, setCategoryOpen] = useState(false);
 
   const [listTab, setListTab] = useState<IncomeListTab>("transacciones");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [accountsFilter, setAccountsFilter] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [registerFrequent, setRegisterFrequent] = useState<FrequentTransactionRecord | null>(null);
+  const [registerOrigin, setRegisterOrigin] = useState<ModalOrigin | null>(null);
+  const [registerOpen, setRegisterOpen] = useState(false);
   const reduceMotion = useReducedMotion();
   const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
+
+  function openRegisterFrequent(
+    frequent: FrequentTransactionRecord,
+    trigger: HTMLElement,
+  ) {
+    setRegisterFrequent(frequent);
+    setRegisterOrigin(modalOriginFromElement(trigger));
+    setRegisterOpen(true);
+  }
+
+  function closeRegisterFrequent() {
+    setRegisterOpen(false);
+  }
 
   const itemsPerPage = 5;
   const totalPages = Math.ceil(transactions.length / itemsPerPage);
@@ -276,17 +337,21 @@ export function IncomeView({
 
     const getAllData = async () => {
       try {
-        const [transacciones, categorias, cuentas] = await Promise.all([
+        const [transacciones, frecuentes, categorias, cuentas] = await Promise.all([
           listTransactions(),
+          listFrequentTransactions({ type: "income" }),
           listCategories(),
-          listFinancialAccounts()
+          listFinancialAccounts(),
         ]);
 
+        if (!active) return;
+
         setTransactions(transactionOf(transacciones, "income"));
+        setFrequentTransactions(frecuentes);
 
         setCategorias(categoriesOf(categorias, "income").map(categoriaFromRecord));
         setCustomCategories(customCategoriesOf(categorias, "income").map(categoriaFromRecord));
-        
+
         setCuentas(cuentas);
 
         setLoadError("");
@@ -301,10 +366,11 @@ export function IncomeView({
       } finally {
         if (active) {
           setLoadingTransactions(false);
+          setLoadingFrequents(false);
           setLoadingCategories(false);
         }
       }
-    }
+    };
 
     getAllData();
 
@@ -346,16 +412,18 @@ export function IncomeView({
     );
   }
 
-  function openForm() {
-    setCategoryDialog({ mode: "crear" });
+  function openCategoryDialog(
+    mode: CategoryDialogMode,
+    trigger: HTMLElement,
+    categoria?: Categoria,
+  ) {
+    setCategoryDialog({ mode, categoria });
+    setCategoryOrigin(modalOriginFromElement(trigger));
+    setCategoryOpen(true);
   }
 
-  function openEditor(categoria: Categoria) {
-    setCategoryDialog({ mode: "editar", categoria });
-  }
-
-  function openViewer(categoria: Categoria) {
-    setCategoryDialog({ mode: "ver", categoria });
+  function closeCategoryDialog() {
+    setCategoryOpen(false);
   }
 
   // Obtener los ingresos cobrados
@@ -396,7 +464,9 @@ export function IncomeView({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={openForm}
+            onClick={(event) =>
+              openCategoryDialog("crear", event.currentTarget)
+            }
             className="flex items-center gap-2 rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium transition-colors hover:bg-overlay-strong hover:text-foreground"
           >
             <Plus className="h-4 w-4" />
@@ -485,18 +555,141 @@ export function IncomeView({
 
       <div
         className="mt-6 min-w-0 max-w-full rounded-2xl border border-border bg-surface"
-        aria-busy={listTab === "transacciones" && loadingTransactions}
+        aria-busy={
+          (listTab === "transacciones" && loadingTransactions)
+          || (listTab === "frecuentes" && loadingFrequents)
+        }
       >
         <AnimatePresence mode="wait" initial={false}>
           {listTab === "frecuentes" ? (
             <motion.div
-              key="frecuentes"
+              key={loadingFrequents ? "frecuentes-loading" : "frecuentes"}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={fade}
             >
-              <EmptyFrequentIncomes onAdd={onNewFrequent} />
+              {!loadingFrequents && frequentTransactions.length === 0 ? (
+                <EmptyFrequentIncomes onAdd={onNewFrequent} />
+              ) : (
+                <>
+                  {loadingFrequents ? (
+                    <span className="sr-only">Cargando ingresos frecuentes</span>
+                  ) : null}
+                  <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm text-muted-foreground">
+                      Plantillas de ingreso para registrar más rápido.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onNewFrequent}
+                      disabled={!onNewFrequent || loadingFrequents}
+                      className="btn-glow inline-flex items-center justify-center gap-2 self-start rounded-full bg-button px-4 py-2 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Agregar frecuente
+                    </button>
+                  </div>
+
+                  <div className="max-w-full overflow-x-auto">
+                    <table className="w-full min-w-0 text-left text-sm">
+                      <thead>
+                        <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+                          <th className="px-5 py-3 font-medium">Nombre</th>
+                          <th className="px-5 py-3 font-medium">Concepto</th>
+                          <th className="px-5 py-3 font-medium">Cuenta</th>
+                          <th className="px-5 py-3 font-medium">Estado</th>
+                          <th className="px-3 py-3 font-medium">Acciones</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {loadingFrequents ? (
+                          <FrequentsTableSkeleton />
+                        ) : (
+                          frequentTransactions.map((frequent, index) => (
+                            <tr
+                              key={frequent.id}
+                              role="button"
+                              tabIndex={0}
+                              aria-label={`Registrar movimiento con ${frequent.name}`}
+                              onClick={(event) =>
+                                openRegisterFrequent(frequent, event.currentTarget)
+                              }
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter" || event.key === " ") {
+                                  event.preventDefault();
+                                  openRegisterFrequent(
+                                    frequent,
+                                    event.currentTarget,
+                                  );
+                                }
+                              }}
+                              className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                            >
+                              <td className="px-5 py-3.5">
+                                <div className="flex items-center gap-3">
+                                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                    <Bookmark className="h-4 w-4" />
+                                  </span>
+                                  <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                                    {frequent.name}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                                {frequent.concept}
+                              </td>
+                              <td
+                                className={`whitespace-nowrap px-5 py-3.5 text-[11px] ${
+                                  frequent.to_account?.name
+                                    ? "text-muted-foreground"
+                                    : "text-subtle/60"
+                                }`}
+                              >
+                                {frequent.to_account?.name ?? "Sin cuenta asignada"}
+                              </td>
+                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                                <EstadoBadge estado={frequent.default_status} />
+                              </td>
+                              <td
+                                className="px-3 py-3.5"
+                                onClick={(event) => event.stopPropagation()}
+                                onKeyDown={(event) => event.stopPropagation()}
+                              >
+                                <RowActionsMenu
+                                  buttonLabel={`Acciones de ${frequent.name}`}
+                                  opensUp={
+                                    index > 0
+                                    || frequentTransactions.length - 1 === index
+                                  }
+                                  actions={[
+                                    {
+                                      label: "Registrar movimiento",
+                                      icon: Plus,
+                                      onSelect: (trigger) =>
+                                        openRegisterFrequent(frequent, trigger),
+                                    },
+                                    {
+                                      label: "Editar",
+                                      icon: Pencil,
+                                      onSelect: () => onEditFrequent?.(frequent),
+                                    },
+                                    {
+                                      label: "Archivar",
+                                      icon: Archive,
+                                      danger: true,
+                                    },
+                                  ]}
+                                />
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </motion.div>
           ) : listTab === "programados" ? (
             <motion.div
@@ -667,12 +860,20 @@ export function IncomeView({
 
         <CategoryFormDialog
           tipoCategoria="Ingreso"
-          open={categoryDialog !== null}
-          onClose={() => setCategoryDialog(null)}
+          open={categoryOpen}
+          onClose={closeCategoryDialog}
           mode={categoryDialog?.mode}
           categoria={categoryDialog?.categoria}
+          origin={categoryOrigin}
           onCreate={createNewCategory}
           onEdit={updateOneCategory}
+        />
+
+        <RegisterFrequentTransactionModal
+          open={registerOpen}
+          frequent={registerFrequent}
+          origin={registerOrigin}
+          onClose={closeRegisterFrequent}
         />
       </div>
 
@@ -683,8 +884,12 @@ export function IncomeView({
       <CategoriesTable
         categorias={customCategories}
         loading={loadingCategories}
-        onView={(categoria) => openViewer(categoria)}
-        onEdit={(categoria) => openEditor(categoria)}
+        onView={(categoria, trigger) =>
+          openCategoryDialog("ver", trigger, categoria)
+        }
+        onEdit={(categoria, trigger) =>
+          openCategoryDialog("editar", trigger, categoria)
+        }
         onArchive={(categoria) =>
           setCategorias((actuales) =>
             actuales.filter((actual) => actual.id !== categoria.id)

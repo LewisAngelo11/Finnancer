@@ -8,7 +8,8 @@ import { MoreHorizontal, type LucideIcon } from "lucide-react";
 export type RowAction = {
   label: string;
   icon: LucideIcon;
-  onSelect?: () => void;
+  /** Recibe el botón "…" de la fila (útil para origen de animaciones GSAP). */
+  onSelect?: (trigger: HTMLButtonElement) => void;
   danger?: boolean;
 };
 
@@ -278,8 +279,14 @@ export function RowActionsMenu({
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    closeMenu();
-                    action.onSelect?.();
+                    const trigger = triggerButtonRef.current;
+                    // Cierre inmediato para ceder el botón "…" a modales zoom.
+                    menuAnimationRef.current?.kill();
+                    isMenuOpenRef.current = false;
+                    setIsMenuOpen(false);
+                    setIsMenuInDom(false);
+                    if (trigger) gsap.set(trigger, { clearProps: "opacity" });
+                    if (trigger) action.onSelect?.(trigger);
                   }}
                   className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-overlay ${
                     action.danger

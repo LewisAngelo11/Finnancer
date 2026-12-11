@@ -1,8 +1,8 @@
 import {
   ArrowDownRight,
   ArrowUpRight,
-  FilePlus2,
-  Sparkles,
+  Plus,
+  SlidersHorizontal,
   Wallet,
   CircleDollarSign,
 } from "lucide-react";
@@ -47,16 +47,12 @@ export function Overview({ user }: { user: User | null }) {
           </h1>
         </div>
         <div className="flex items-center gap-3">
-          <span className="hidden items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary ring-1 ring-primary/25 sm:flex">
-            <Sparkles className="h-3 w-3" />
-            Cierre fiscal 2025 · 76% completo
-          </span>
           <button
             type="button"
-            className="btn-glow inline-flex items-center gap-2 rounded-full bg-button px-4 py-2 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
+            className="flex items-center gap-2 rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium transition-colors hover:bg-overlay-strong hover:text-foreground"
           >
-            <FilePlus2 className="h-4 w-4" />
-            Nueva factura
+            <SlidersHorizontal className="h-4 w-4" />
+            Personalizar panel
           </button>
         </div>
       </div>

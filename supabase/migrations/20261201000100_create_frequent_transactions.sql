@@ -144,12 +144,36 @@ on public.frequent_transactions (financial_space_id);
 create index frequent_transactions_created_by_idx
 on public.frequent_transactions (created_by);
 
+-- Cuenta de salida por defecto (gastos y origen de transferencias).
+create index frequent_transactions_from_account_idx
+on public.frequent_transactions (from_account_id);
+
+-- Cuenta de entrada por defecto (ingresos y destino de transferencias).
+create index frequent_transactions_to_account_idx
+on public.frequent_transactions (to_account_id);
+
+-- Frecuentes ligados a un cliente o proveedor.
+create index frequent_transactions_contact_idx
+on public.frequent_transactions (contact_id);
+
+-- Frecuentes por categoría de ingreso o gasto.
+create index frequent_transactions_category_idx
+on public.frequent_transactions (category_id);
+
 comment on index public.frequent_transactions_space_active_name_unique is
     'Evita dos frecuentes activos con el mismo nombre en un espacio. Los archivados liberan su nombre.';
 comment on index public.frequent_transactions_space_idx is
     'Acelera consultas de transacciones frecuentes de un espacio financiero.';
 comment on index public.frequent_transactions_created_by_idx is
     'Acelera la búsqueda de frecuentes creados por un usuario.';
+comment on index public.frequent_transactions_from_account_idx is
+    'Acelera frecuentes con cuenta de salida por defecto.';
+comment on index public.frequent_transactions_to_account_idx is
+    'Acelera frecuentes con cuenta de entrada por defecto.';
+comment on index public.frequent_transactions_contact_idx is
+    'Acelera frecuentes ligados a un contacto.';
+comment on index public.frequent_transactions_category_idx is
+    'Acelera frecuentes filtrados por categoría.';
 
 comment on table public.frequent_transactions is
     'Atajos de captura de ingresos, gastos y transferencias. No son movimientos: no afectan saldos. Al usarlos se prellena el formulario y se crea una transacción normal.';
@@ -182,12 +206,13 @@ comment on column public.frequent_transactions.notes is
 comment on column public.frequent_transactions.created_by is
     'Dato de auditoría. El acceso se determina mediante las membresías del espacio.';
 comment on column public.frequent_transactions.archived_at is
-    'Fecha de archivo. La fila se conserva. No se elimina.';
+    'Fecha de archivo. La fila se conserva.';
 
 alter table public.frequent_transactions enable row level security;
 
 revoke all on table public.frequent_transactions from public, anon, authenticated;
 grant select on table public.frequent_transactions to authenticated;
+grant delete on table public.frequent_transactions to authenticated;
 
 grant insert (
     financial_space_id, name, type, concept, payment_method,
@@ -256,10 +281,274 @@ with check (
     )
 );
 
+-- Rol owner y admin pueden eliminar cualquier transacción frecuente
+create policy frequent_transactions_delete
+on public.frequent_transactions
+for delete
+to authenticated
+using (
+    public.has_financial_space_role(
+        financial_space_id,
+        array['owner', 'admin']::public.financial_space_role[]
+    )
+);
+
+-- Solo member puede borrar las que él creó
+create policy frequent_transactions_delete_own
+on public.frequent_transactions
+for delete
+to authenticated
+using (
+    created_by = (select auth.uid())
+    and public.has_financial_space_role(
+        financial_space_id,
+        array['member']::public.financial_space_role[]
+    )
+);
+
 create trigger frequent_transactions_set_updated_at
 before update on public.frequent_transactions
 for each row execute procedure public.set_financial_space_updated_at();
 
+-- Validaciones de referencias (mismo criterio que transactions).
+-- Reutiliza assert_transaction_account / contact / category: la regla es del
+-- espacio, no del movimiento. No se aplican reglas de saldo ni de
+-- inmutabilidad: un frecuente no mueve dinero.
+create function public.validate_frequent_transaction_row()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+    begin
+        perform public.assert_transaction_account(
+            new.financial_space_id,
+            new.from_account_id,
+            'from'
+        );
+    exception
+        when sqlstate '23514' then
+            raise exception 'frequent_transactions_from_account_invalid'
+                using errcode = '23514';
+    end;
 
+    begin
+        perform public.assert_transaction_account(
+            new.financial_space_id,
+            new.to_account_id,
+            'to'
+        );
+    exception
+        when sqlstate '23514' then
+            raise exception 'frequent_transactions_to_account_invalid'
+                using errcode = '23514';
+    end;
+
+    begin
+        perform public.assert_transaction_contact(
+            new.financial_space_id,
+            new.contact_id
+        );
+    exception
+        when sqlstate '23514' then
+            raise exception 'frequent_transactions_contact_space_mismatch'
+                using errcode = '23514';
+    end;
+
+    begin
+        perform public.assert_transaction_category(
+            new.financial_space_id,
+            new.category_id
+        );
+    exception
+        when sqlstate '23514' then
+            raise exception 'frequent_transactions_category_space_mismatch'
+                using errcode = '23514';
+    end;
+
+    return new;
+end;
+$$;
+
+create trigger frequent_transactions_validate_row
+before insert or update on public.frequent_transactions
+for each row
+execute function public.validate_frequent_transaction_row();
+
+-- Categoría del mismo tipo que el frecuente y no archivada.
+create function public.validate_frequent_transaction_category_type()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    if new.category_id is not null then
+        if not exists (
+            select 1
+            from public.categories c
+            where c.id = new.category_id
+            and c.type::text = new.type::text
+            and c.archived_at is null
+        ) then
+            raise exception 'frequent_transactions_category_type_mismatch'
+                using errcode = '23514';
+        end if;
+    end if;
+
+    return new;
+end;
+$$;
+
+create trigger frequent_transactions_validate_category_type
+before insert or update of type, category_id on public.frequent_transactions
+for each row
+execute function public.validate_frequent_transaction_category_type();
+
+-- Contacto opcional: kind correcto + active. Transfer no admite contacto.
+create function public.validate_frequent_transaction_contact_type()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    if new.contact_id is null then
+        return new;
+    end if;
+
+    if new.type = 'transfer' then
+        raise exception 'frequent_transactions_contact_type_mismatch'
+            using errcode = '23514';
+    end if;
+
+    case new.type
+        when 'income' then
+            if not exists (
+                select 1
+                from public.contacts c
+                where c.id = new.contact_id
+                and c.kind in ('client', 'both')
+                and c.status = 'active'
+            ) then
+                raise exception 'frequent_transactions_contact_type_mismatch'
+                    using errcode = '23514';
+            end if;
+        when 'expense' then
+            if not exists (
+                select 1
+                from public.contacts c
+                where c.id = new.contact_id
+                and c.kind in ('supplier', 'both')
+                and c.status = 'active'
+            ) then
+                raise exception 'frequent_transactions_contact_type_mismatch'
+                    using errcode = '23514';
+            end if;
+    end case;
+
+    return new;
+end;
+$$;
+
+create trigger frequent_transactions_validate_contact_type
+before insert or update of type, contact_id on public.frequent_transactions
+for each row
+execute function public.validate_frequent_transaction_contact_type();
+
+-- Forma de pago ↔ tipo de cuenta. Sin cuenta (pending) no valida compatibilidad.
+-- Ingreso usa to_account_id; gasto usa from_account_id.
+create function public.validate_frequent_payment_method_account()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+    v_account_id uuid;
+begin
+    if new.payment_method is null then
+        return new;
+    end if;
+
+    if new.type = 'income' then
+        v_account_id := new.to_account_id;
+    elsif new.type = 'expense' then
+        v_account_id := new.from_account_id;
+    else
+        return new;
+    end if;
+
+    -- Con default_status pending la cuenta es opcional.
+    if v_account_id is null then
+        return new;
+    end if;
+
+    case new.payment_method
+        when 'cash' then
+            if not exists (
+                select 1
+                from public.financial_accounts a
+                where a.id = v_account_id
+                and a.type = 'cash'
+                and a.archived_at is null
+            ) then
+                raise exception 'frequent_transactions_payment_method_account_mismatch'
+                    using errcode = '23514';
+            end if;
+        when 'bank_transfer' then
+            if not exists (
+                select 1
+                from public.financial_accounts a
+                where a.id = v_account_id
+                and a.type in ('bank', 'savings')
+                and a.archived_at is null
+            ) then
+                raise exception 'frequent_transactions_payment_method_account_mismatch'
+                    using errcode = '23514';
+            end if;
+        when 'debit_card' then
+            if not exists (
+                select 1
+                from public.financial_accounts a
+                where a.id = v_account_id
+                and a.type = 'bank'
+                and a.archived_at is null
+            ) then
+                raise exception 'frequent_transactions_payment_method_account_mismatch'
+                    using errcode = '23514';
+            end if;
+        when 'other' then
+            if not exists (
+                select 1
+                from public.financial_accounts a
+                where a.id = v_account_id
+                and a.type in ('cash', 'bank', 'savings', 'other')
+                and a.archived_at is null
+            ) then
+                raise exception 'frequent_transactions_payment_method_account_mismatch'
+                    using errcode = '23514';
+            end if;
+        else
+            raise exception 'frequent_transactions_payment_method_invalid'
+                using errcode = '23514';
+    end case;
+
+    return new;
+end;
+$$;
+
+create trigger frequent_transactions_validate_payment_method_account
+before insert or update of type, payment_method, from_account_id, to_account_id
+on public.frequent_transactions
+for each row
+execute function public.validate_frequent_payment_method_account();
+
+revoke all on function public.validate_frequent_transaction_row()
+    from public, anon, authenticated;
+revoke all on function public.validate_frequent_transaction_category_type()
+    from public, anon, authenticated;
+revoke all on function public.validate_frequent_transaction_contact_type()
+    from public, anon, authenticated;
+revoke all on function public.validate_frequent_payment_method_account()
+    from public, anon, authenticated;
 
 commit;

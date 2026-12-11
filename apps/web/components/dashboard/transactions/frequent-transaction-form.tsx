@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type SubmitEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
@@ -367,10 +367,10 @@ export function FrequentTransactionForm({
       return null;
     }
 
-    if (kind === "income" && !contactoId.trim()) {
-      setLoadError("El cliente es requerido.");
-      return null;
-    }
+    // if (kind === "income" && !contactoId.trim()) {
+    //   setLoadError("El cliente es requerido.");
+    //   return null;
+    // }
 
     const accountId = muestraCuenta && cuentaId.trim() ? cuentaId.trim() : null;
     if (muestraCuenta && !accountId) {
@@ -394,7 +394,7 @@ export function FrequentTransactionForm({
     };
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoadError("");
 
@@ -592,9 +592,7 @@ export function FrequentTransactionForm({
                   className={labelClasses}
                 >
                   {kind === "income" ? "Cliente" : "Proveedor"}
-                  {kind === "expense" ? (
-                    <span className="normal-case text-faint"> · opcional</span>
-                  ) : null}
+                  <span className="normal-case text-faint"> · opcional</span>
                 </label>
                 <Select
                   id={`${kind}-frequent-contact`}

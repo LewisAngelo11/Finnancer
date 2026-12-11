@@ -4,8 +4,8 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { TransferView } from "./transfer-view";
 import { TransferForm } from "./transfer-form";
-import { FrequentTransactionForm } from "./frequent-transaction-form";
-import { TransactionDetail } from "./transaction-detail";
+import { FrequentTransactionForm } from "../frequent-transaction-form";
+import { TransactionDetail } from "../transaction-detail";
 import type { TransactionRecord } from "@/lib/services/transactions";
 
 type TransferViewState = "lista" | "formulario" | "frecuente";

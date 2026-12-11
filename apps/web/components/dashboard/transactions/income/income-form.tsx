@@ -16,31 +16,31 @@ import {
   MessageSquareText,
   PenLine,
   Tag,
-  Truck,
+  User,
   Wallet,
   XCircle,
 } from "lucide-react";
-import { DateInput } from "../ui/date-input";
-import { TimeInput } from "../ui/time-input";
-import { MoneyInput } from "../ui/money-input";
-import { Select } from "../ui/select";
 
-import { listContacts, type ContactRecord } from "@/lib/services/contacts";
-import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
+import { Select } from "../../../ui/select";
+import { DateInput } from "../../../ui/date-input";
+import { TimeInput } from "../../../ui/time-input";
+import { MoneyInput } from "../../../ui/money-input";
 
-import { categoriaFromRecord, type Categoria } from "./category-form-dialog";
-import { TransactionScheduleSection } from "./transaction-schedule-section";
-import { categoriesOf, listCategories } from "@/lib/services/categories";
 import {
   type TransactionInput,
   type TransactionRecord,
   createTransaction,
   updateTransaction,
 } from "@/lib/services/transactions";
-import { ApiError } from "@/lib/services/api";
-import { isDateTimeInFuture } from "@/lib/utils/is-date-time-in-future";
-import toast from "react-hot-toast";
+import { listContacts, type ContactRecord } from "@/lib/services/contacts";
+import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
 
+import { categoriaFromRecord, type Categoria } from "../../category-form-dialog";
+import { TransactionScheduleSection } from "../transaction-schedule-section";
+import { categoriesOf, listCategories } from "@/lib/services/categories";
+import { isDateTimeInFuture } from "@/lib/utils/is-date-time-in-future";
+import { ApiError } from "@/lib/services/api";
+import toast from "react-hot-toast";
 
 const FORMAS_DE_PAGO = [
   { value: "cash", label: "Efectivo" },
@@ -82,16 +82,16 @@ type Campo = {
 
 const campos: Record<string, Campo> = {
   concepto: {
-    id: "expense-concept",
+    id: "income-concept",
     label: "Concepto",
     icon: PenLine,
     type: "text",
     required: true,
-    placeholder: "Pago de servicio",
+    placeholder: "Venta de producto",
     defaultOption: "",
   },
   monto: {
-    id: "expense-amount",
+    id: "income-amount",
     label: "Monto",
     icon: DollarSign,
     type: "text",
@@ -100,7 +100,7 @@ const campos: Record<string, Campo> = {
     defaultOption: "",
   },
   fecha: {
-    id: "expense-date",
+    id: "income-date",
     label: "Fecha",
     icon: CalendarDays,
     type: "date",
@@ -108,45 +108,47 @@ const campos: Record<string, Campo> = {
     defaultOption: "",
   },
   hora: {
-    id: "expense-time",
+    id: "income-time",
     label: "Hora",
     icon: Clock,
     type: "time",
     required: true,
     defaultOption: "",
   },
-  proveedor: {
-    id: "expense-supplier",
-    label: "Proveedor",
-    icon: Truck,
+  cliente: {
+    id: "income-customer",
+    label: "Cliente",
+    icon: User,
+    required: true,
     options: [],
     defaultOption: "",
-    placeholder: "Sin proveedor",
+    placeholder: "Consumidor final",
   },
   formaPago: {
-    id: "expense-payment-method",
+    id: "income-payment-method",
     label: "Forma de pago",
     icon: CreditCard,
+    required: true,
     options: [],
     defaultOption: "",
     placeholder: "Efectivo",
   },
   categoria: {
-    id: "expense-category",
+    id: "income-category",
     label: "Categoría",
     icon: Tag,
     required: true,
     options: [],
-    defaultOption: "",
-    placeholder: "Selecciona una categoría",
+    defaultOption: "Ventas",
+    placeholder: "Ventas",
   },
   cuenta: {
-    id: "expense-account",
+    id: "income-account",
     label: "Cuenta",
     icon: Wallet,
     required: true,
     options: [],
-    defaultOption: "",
+    defaultOption: "Banco principal",
     placeholder: "Banco principal",
   },
 };
@@ -154,7 +156,7 @@ const campos: Record<string, Campo> = {
 type CampoInputProps = {
   campo: Campo;
   value?: string;
-  isPaid?: boolean;
+  isCollected?: boolean;
   onChange?: (value: string) => void;
 };
 
@@ -176,7 +178,7 @@ function isFormaPago(value: string | null | undefined): value is FormaPago {
 function CampoInput({
   campo,
   value,
-  isPaid,
+  isCollected,
   onChange,
 }: CampoInputProps) {
   if (campo.options) {
@@ -209,7 +211,7 @@ function CampoInput({
           onValueChange={onChange}
           options={campo.options}
           icon={campo.icon}
-          disabled={campo.options.length === 0 || isPaid}
+          disabled={campo.options.length === 0 || isCollected}
         />
       </div>
     );
@@ -218,15 +220,13 @@ function CampoInput({
   if (campo.type === "date") {
     return (
       <div>
-        <label htmlFor={campo.id} className={labelClasses}>
-          {campo.label}
-        </label>
+        <label htmlFor={campo.id} className={labelClasses}>{campo.label}</label>
         <DateInput
           id={campo.id}
           required={campo.required}
           value={value}
           onValueChange={onChange}
-          disabled={isPaid}
+          disabled={isCollected}
         />
       </div>
     );
@@ -238,12 +238,12 @@ function CampoInput({
         <label htmlFor={campo.id} className={labelClasses}>
           {campo.label}
         </label>
-        <TimeInput
+        <TimeInput 
           id={campo.id}
           required={campo.required}
           value={value}
           onValueChange={onChange}
-          disabled={isPaid}
+          disabled={isCollected}
         />
       </div>
     );
@@ -271,7 +271,7 @@ function CampoInput({
   );
 }
 
-export function ExpenseForm({
+export function IncomeForm({
   onCancel,
   transaction = null,
   onCreateFrequent,
@@ -294,16 +294,16 @@ export function ExpenseForm({
   );
   const [fecha, setFecha] = useState(initialOccurred.date);
   const [hora, setHora] = useState(initialOccurred.time);
-  const [estado, setEstado] = useState<"paid" | "pending">(
-    transaction?.status === "pending" ? "pending" : "paid",
+  const [estado, setEstado] = useState<"collected" | "pending">(
+    transaction?.status === "pending" ? "pending" : "collected",
   );
-  const [cuentaId, setCuentaId] = useState(transaction?.from_account_id ?? "");
+  const [cuentaId, setCuentaId] = useState(transaction?.to_account_id ?? "");
   const [contactoId, setContactoId] = useState(transaction?.contact_id ?? "");
   const [categoriaId, setCategoriaId] = useState(transaction?.category_id ?? "");
   const [notas, setNotas] = useState(transaction?.notes ?? "");
 
   const [programmed, setProgrammed] = useState(false);
-  const [suppliers, setSupplier] = useState<ContactRecord[]>([]);
+  const [clients, setClients] = useState<ContactRecord[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [categories, setCategories] = useState<Categoria[]>([]);
 
@@ -316,7 +316,7 @@ export function ExpenseForm({
     tiposCompatibles.includes(cuenta.type as never)
   );
 
-  const isPaid: boolean = transaction?.status === "paid";
+  const isCollected: boolean = transaction?.status === "collected";
 
   // Campos adaptados con los datos traidos de la API
   const camposFormulario: Record<string, Campo> = {
@@ -327,17 +327,17 @@ export function ExpenseForm({
       label: programmed ? "Próxima ejecución" : "Fecha",
     },
 
-    proveedor: {
-      ...campos.proveedor,
-      options: suppliers.map(supplier => ({
-        value: String(supplier.id),
-        label: supplier.name,
+    cliente: {
+      ...campos.cliente,
+      options: clients.map(cliente => ({
+        value: String(cliente.id),
+        label: cliente.name,
       })),
     },
 
     cuenta: {
       ...campos.cuenta,
-      required: estado === "paid",
+      required: estado === "collected",
       options: cuentasDisponibles.map(cuenta => ({
         value: cuenta.id,
         label: cuenta.name,
@@ -361,7 +361,7 @@ export function ExpenseForm({
     }
   };
 
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  async function handlesubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     try {
@@ -379,13 +379,13 @@ export function ExpenseForm({
       const categoryIdFormat = categoriaId.trim() === "" ? null : categoriaId;
 
       const body: TransactionInput = {
-        type: "expense",
+        type: "income",
         concept: concepto,
         payment_method: formaPago,
         amount: Number(montoSinFormato),
         date: fecha,
         time: hora,
-        from_account_id: accountIdFormat,
+        to_account_id: accountIdFormat,
         contact_id: contactIdFormat,
         category_id: categoryIdFormat,
         status: estado,
@@ -408,7 +408,7 @@ export function ExpenseForm({
         setMonto("");
         setFecha("");
         setHora("");
-        setEstado("paid");
+        setEstado("collected");
         setCuentaId("");
         setContactoId("");
         setCategoriaId("");
@@ -434,11 +434,11 @@ export function ExpenseForm({
       const cuentas = await listFinancialAccounts();
       const categorias = await listCategories();
 
-      const proveedor = contactos.filter(c => c.kind !== "client");
-      setSupplier(proveedor);
+      const clientes = contactos.filter(c => c.kind !== "supplier");
+      setClients(clientes);
       setAccounts(cuentas);
       setCategories(
-        categoriesOf(categorias, "expense").map(categoriaFromRecord)
+        categoriesOf(categorias, "income").map(categoriaFromRecord)
       );
 
     } catch (error: unknown) {
@@ -457,7 +457,7 @@ export function ExpenseForm({
       setEstado("pending");
     }
   }, [isDateFuture, estado]);
-
+  
   useEffect(() => {
     fetchAllData();
   }, []);
@@ -470,7 +470,7 @@ export function ExpenseForm({
         className="inline-flex items-center gap-2 text-sm font-medium text-subtle transition-colors hover:text-foreground"
       >
         <ArrowLeft className="h-4 w-4" />
-        Volver a gastos
+        Volver a ingresos
       </button>
 
       <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -479,12 +479,12 @@ export function ExpenseForm({
             Transacciones
           </p>
           <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">
-            {editing ? "Editar gasto" : "Nuevo gasto"}
+            {editing ? "Editar ingreso" : "Nuevo ingreso"}
           </h1>
           <p className="mt-1 text-sm text-subtle">
             {editing
-              ? "Actualiza los datos de este gasto."
-              : "Registra un gasto de tu negocio."}
+              ? "Actualiza los datos de este ingreso."
+              : "Registra un ingreso en tu negocio."}
           </p>
         </div>
 
@@ -501,7 +501,7 @@ export function ExpenseForm({
       </div>
 
       <form
-        onSubmit={handleSubmit}
+        onSubmit={handlesubmit}
         className="mt-8 rounded-2xl border border-border bg-surface p-6 sm:p-8"
       >
         <div className="space-y-5">
@@ -519,7 +519,7 @@ export function ExpenseForm({
                 setFormaPago(value as FormaPago);
                 setCuentaId("");
               }}
-              isPaid={isPaid}
+              isCollected={isCollected}
             />
             <div>
               <label htmlFor={camposFormulario.monto.id} className={labelClasses}>
@@ -528,7 +528,7 @@ export function ExpenseForm({
               <div
                 className={[
                   fieldClasses,
-                  isPaid
+                  isCollected
                     ? "cursor-not-allowed border-border opacity-60"
                     : "transition-colors focus-within:border-primary/50",
                 ].join(" ")}
@@ -541,7 +541,7 @@ export function ExpenseForm({
                   onChange={setMonto}
                   placeholder={camposFormulario.monto.placeholder}
                   className={`${inputClasses} tabular-nums`}
-                  disabled={isPaid}
+                  disabled={isCollected}
                 />
               </div>
             </div>
@@ -549,7 +549,7 @@ export function ExpenseForm({
               campo={camposFormulario.fecha}
               value={fecha}
               onChange={setFecha}
-              isPaid={isPaid}
+              isCollected={isCollected}
             />
           </div>
 
@@ -559,12 +559,12 @@ export function ExpenseForm({
                 campo={camposFormulario.hora}
                 value={hora}
                 onChange={setHora}
-                isPaid={isPaid}
+                isCollected={isCollected}
               />
             </div>
             <div className="md:col-span-2">
               <CampoInput
-                campo={camposFormulario.proveedor}
+                campo={camposFormulario.cliente}
                 value={contactoId}
                 onChange={setContactoId}
               />
@@ -581,19 +581,19 @@ export function ExpenseForm({
               campo={camposFormulario.cuenta}
               value={cuentaId}
               onChange={setCuentaId}
-              isPaid={isPaid}
+              isCollected={isCollected}
             />
           </div>
 
           <div className="flex w-full flex-col justify-end">
             <span className={labelClasses}>Estado</span>
             <div className="grid max-w-md grid-cols-2 gap-2">
-              {(["paid", "pending"] as const).map((option) => {
-                const Icon = option === "paid" ? CheckCircle2 : Clock;
+              {(["collected", "pending"] as const).map((option) => {
+                const Icon = option === "collected" ? CheckCircle2 : Clock;
                 const active = estado === option;
                 const disabled =
-                  (option === "pending" && isPaid)
-                  || (option === "paid" && isDateFuture);
+                  (option === "pending" && isCollected)
+                  || (option === "collected" && isDateFuture);
                 return (
                   <button
                     key={option}
@@ -608,7 +608,7 @@ export function ExpenseForm({
                     }`}
                   >
                     <Icon className="h-4 w-4" />
-                    {option === "paid" ? "Pagado" : "Pendiente"}
+                    {option === "collected" ? "Cobrado" : "Pendiente"}
                   </button>
                 );
               })}
@@ -617,32 +617,32 @@ export function ExpenseForm({
 
           {!editing ? (
             <TransactionScheduleSection
-              idPrefix="expense"
+              idPrefix="income"
               programmed={programmed}
               onProgrammedChange={setProgrammed}
             />
           ) : null}
 
           <div>
-            <label htmlFor="expense-notes" className={labelClasses}>
+            <label htmlFor="income-notes" className={labelClasses}>
               Descripción / notas{" "}
               <span className="normal-case text-faint">· opcional</span>
             </label>
             <div className="relative flex items-start gap-3 rounded-xl border border-border bg-overlay px-4 transition-colors focus-within:border-primary/50">
               <MessageSquareText className="mt-3.5 h-4 w-4 shrink-0 text-subtle" />
               <textarea
-                id="expense-notes"
-                rows={3}
+                id="income-notes"
                 value={notas}
                 onChange={(e) => setNotas(e.target.value)}
-                placeholder="Notas adicionales sobre este gasto…"
+                rows={3}
+                placeholder="Notas adicionales sobre este ingreso…"
                 className="w-full resize-none bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-faint"
               />
             </div>
           </div>
         </div>
 
-        <div className="mt-7 flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:items-center sm:justify-end">
+        <div className="mt-7 flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end sm:items-center">
           <button
             type="button"
             onClick={onCancel}
@@ -666,8 +666,8 @@ export function ExpenseForm({
                 {editing
                   ? "Guardar cambios"
                   : programmed
-                    ? "Programar gasto"
-                    : "Registrar gasto"}
+                    ? "Programar ingreso"
+                    : "Registrar ingreso"}
               </>
             )}
           </button>

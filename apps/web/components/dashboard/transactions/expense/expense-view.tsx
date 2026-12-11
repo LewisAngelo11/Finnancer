@@ -17,18 +17,18 @@ import {
   Trash2
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Select } from "../ui/select";
-import { Skeleton } from "../ui/skeleton";
+import { Select } from "../../../ui/select";
+import { Skeleton } from "../../../ui/skeleton";
 import { useEffect, useState } from "react";
-import { RowActionsMenu } from "./row-actions-menu";
+import { RowActionsMenu } from "../../row-actions-menu";
 import {
   CategoryFormDialog,
   categoriaFromRecord,
   type Categoria,
   type CategoryDialogMode,
   type CategoryDraft
-} from "./category-form-dialog";
-import { CategoriesTable } from "./categories-table";
+} from "../../category-form-dialog";
+import { CategoriesTable } from "../../categories-table";
 import { ApiError } from "@/lib/services/api";
 import { createCategory, updateCategory, customCategoriesOf, listCategories, categoriesOf } from "@/lib/services/categories";
 import { listTransactions, transactionOf, type TransactionRecord } from "@/lib/services/transactions";

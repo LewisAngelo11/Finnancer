@@ -21,10 +21,10 @@ import {
 
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
-import { RowActionsMenu } from "./row-actions-menu";
+import { RowActionsMenu } from "../../row-actions-menu";
 
-import { Select } from "../ui/select";
-import { Skeleton } from "../ui/skeleton";
+import { Select } from "../../../ui/select";
+import { Skeleton } from "../../../ui/skeleton";
 import { ApiError } from "@/lib/services/api";
 import { listTransactions, transactionOf, type TransactionRecord } from "@/lib/services/transactions";
 import { formatDateTime } from "@/lib/utils/format-date";

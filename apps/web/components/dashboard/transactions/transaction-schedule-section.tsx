@@ -9,7 +9,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
-import { Select } from "../ui/select";
+import { Select } from "../../ui/select";
 
 const labelClasses =
   "mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground";

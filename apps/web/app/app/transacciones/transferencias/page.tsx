@@ -1,4 +1,4 @@
-import { TransferPage } from "@/components/dashboard/transfer-page";
+import { TransferPage } from "@/components/dashboard/transactions/transfer/transfer-page";
 
 export default function TransfersRoute() {
     return <TransferPage />;

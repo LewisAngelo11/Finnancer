@@ -19,13 +19,13 @@ import {
   Wallet,
 } from "lucide-react";
 
-import { Select } from "../ui/select";
+import { Select } from "../../ui/select";
 import { listContacts, type ContactRecord } from "@/lib/services/contacts";
 import {
   listFinancialAccounts,
   type FinancialAccount,
 } from "@/lib/services/accounts";
-import { categoriaFromRecord, type Categoria } from "./category-form-dialog";
+import { categoriaFromRecord, type Categoria } from "../category-form-dialog";
 import { categoriesOf, listCategories } from "@/lib/services/categories";
 import { ApiError } from "@/lib/services/api";
 

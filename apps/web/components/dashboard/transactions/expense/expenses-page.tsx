@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { IncomeView } from "./income-view";
-import { IncomeForm } from "./income-form";
-import { FrequentTransactionForm } from "./frequent-transaction-form";
-import { TransactionDetail } from "./transaction-detail";
+import { ExpenseForm } from "./expense-form";
+import { ExpenseView } from "./expense-view";
+import { FrequentTransactionForm } from "../frequent-transaction-form";
+import { TransactionDetail } from "../transaction-detail";
 import type { TransactionRecord } from "@/lib/services/transactions";
 
-type IncomesView = "lista" | "formulario" | "frecuente";
+type ExpensesView = "lista" | "formulario" | "frecuente";
 
-export function IncomesPage() {
-  const [view, setView] = useState<IncomesView>("lista");
+export function ExpensesPage() {
+  const [view, setView] = useState<ExpensesView>("lista");
   const [viewingTransaction, setViewingTransaction] =
     useState<TransactionRecord | null>(null);
   const [editingTransaction, setEditingTransaction] =
@@ -58,10 +58,10 @@ export function IncomesPage() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
         >
-          <IncomeView
-            onNewIncome={openCreateForm}
+          <ExpenseView
+            onNewExpense={openCreateForm}
             onNewFrequent={() => setView("frecuente")}
-            onEditIncome={openEditForm}
+            onEditExpense={openEditForm}
             onViewTransaction={setViewingTransaction}
           />
         </motion.div>
@@ -73,7 +73,7 @@ export function IncomesPage() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.25 }}
         >
-          <IncomeForm
+          <ExpenseForm
             transaction={editingTransaction}
             onCancel={closeForm}
             onCreateFrequent={() => setView("frecuente")}
@@ -88,7 +88,7 @@ export function IncomesPage() {
           transition={{ duration: 0.25 }}
         >
           <FrequentTransactionForm
-            kind="income"
+            kind="expense"
             onCancel={() => setView("formulario")}
           />
         </motion.div>

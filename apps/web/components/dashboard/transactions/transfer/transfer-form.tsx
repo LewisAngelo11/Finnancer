@@ -20,10 +20,10 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 
-import { Select } from "../ui/select";
-import { DateInput } from "../ui/date-input";
-import { TimeInput } from "../ui/time-input";
-import { MoneyInput } from "../ui/money-input";
+import { Select } from "../../../ui/select";
+import { DateInput } from "../../../ui/date-input";
+import { TimeInput } from "../../../ui/time-input";
+import { MoneyInput } from "../../../ui/money-input";
 import { ApiError } from "@/lib/services/api";
 import {
   listFinancialAccounts,
@@ -36,7 +36,7 @@ import {
   type TransactionRecord,
 } from "@/lib/services/transactions";
 import { isDateTimeInFuture } from "@/lib/utils/is-date-time-in-future";
-import { TransactionScheduleSection } from "./transaction-schedule-section";
+import { TransactionScheduleSection } from "../transaction-schedule-section";
 
 const fieldClasses =
   "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4";

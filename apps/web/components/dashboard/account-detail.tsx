@@ -389,75 +389,76 @@ export function AccountDetail({
                 <span className="sr-only">Cargando movimientos recientes</span>
               ) : null}
               <div className="min-h-91 max-w-full overflow-x-auto">
-                <table className="w-full min-w-0 text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
-                      <th className="px-5 py-3 font-medium">Concepto</th>
-                      <th className="px-5 py-3 font-medium">Categoría</th>
-                      <th className="px-5 py-3 font-medium">Tipo de transacción</th>
-                      <th className="px-5 py-3 font-medium">Estado</th>
-                      <th className="px-5 py-3 text-right font-medium">Monto</th>
-                      <th className="px-5 py-3 font-medium">Fecha y hora</th>
-                    </tr>
-                  </thead>
-                  <motion.tbody
-                    key={loading ? "loading" : currentPage}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={fade}
-                    className="divide-y divide-border"
-                  >
-                    {loading ? (
-                      <RecentMovementsSkeleton />
-                    ) : (
-                      paginatedTransactions.map((row) => {
-                        const amount = amountForAccount(row, account.id);
-                        return (
-                          <tr
-                            key={row.id}
-                            className="transition-colors hover:bg-overlay-soft"
-                          >
-                            <td className="px-5 py-3.5">
-                              <div className="flex items-center gap-3">
-                                <TypeIconBadge type={row.type} />
-                                <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
-                                  {row.concept}
-                                </span>
-                              </div>
-                            </td>
-                            <td
-                              className={`whitespace-nowrap px-5 py-3.5 text-[11px] ${
-                                row.category?.name
-                                  ? "text-muted-foreground"
-                                  : "text-subtle/60"
-                              }`}
+                <motion.div
+                  key={loading ? "loading" : currentPage}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={fade}
+                  className="w-fit min-w-full"
+                >
+                  <table className="w-full min-w-0 text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+                        <th className="px-5 py-3 font-medium">Concepto</th>
+                        <th className="px-5 py-3 font-medium">Categoría</th>
+                        <th className="px-5 py-3 font-medium">Tipo de transacción</th>
+                        <th className="px-5 py-3 font-medium">Estado</th>
+                        <th className="px-5 py-3 text-right font-medium">Monto</th>
+                        <th className="px-5 py-3 font-medium">Fecha y hora</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {loading ? (
+                        <RecentMovementsSkeleton />
+                      ) : (
+                        paginatedTransactions.map((row) => {
+                          const amount = amountForAccount(row, account.id);
+                          return (
+                            <tr
+                              key={row.id}
+                              className="transition-colors hover:bg-overlay-soft"
                             >
-                              {row.category?.name ?? "Sin categoría"}
-                            </td>
-                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                              {TYPE_LABEL[row.type] ?? row.type}
-                            </td>
-                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
-                              <StatusBadge status={row.status} />
-                            </td>
-                            <td
-                              className={`whitespace-nowrap px-5 py-3.5 text-right font-semibold ${amount.className}`}
-                            >
-                              {amount.label}
-                              <p className="text-[10px] font-medium text-muted-foreground">
-                                {account.currency}
-                              </p>
-                            </td>
-                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                              {formatDateTime(row.occurred_at)}
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </motion.tbody>
-                </table>
+                              <td className="px-5 py-3.5">
+                                <div className="flex items-center gap-3">
+                                  <TypeIconBadge type={row.type} />
+                                  <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                                    {row.concept}
+                                  </span>
+                                </div>
+                              </td>
+                              <td
+                                className={`whitespace-nowrap px-5 py-3.5 text-[11px] ${
+                                  row.category?.name
+                                    ? "text-muted-foreground"
+                                    : "text-subtle/60"
+                                }`}
+                              >
+                                {row.category?.name ?? "Sin categoría"}
+                              </td>
+                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                                {TYPE_LABEL[row.type] ?? row.type}
+                              </td>
+                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                                <StatusBadge status={row.status} />
+                              </td>
+                              <td
+                                className={`whitespace-nowrap px-5 py-3.5 text-right font-semibold ${amount.className}`}
+                              >
+                                {amount.label}
+                                <p className="text-[10px] font-medium text-muted-foreground">
+                                  {account.currency}
+                                </p>
+                              </td>
+                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                                {formatDateTime(row.occurred_at)}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </motion.div>
               </div>
 
               <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">

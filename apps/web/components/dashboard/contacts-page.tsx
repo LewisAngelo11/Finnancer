@@ -461,97 +461,98 @@ export function ContactsPage() {
           ) : (
             <>
               <div className="min-h-91 max-w-full overflow-x-auto">
-                <table className="w-full min-w-0 text-left text-sm">
-                  <thead>
-                    <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
-                      <th className="px-5 py-3 font-medium">Contacto</th>
-                      <th className="px-5 py-3 font-medium">Tipo</th>
-                      <th className="px-5 py-3 font-medium">Correo</th>
-                      <th className="px-5 py-3 font-medium">Teléfono</th>
-                      <th className="px-5 py-3 font-medium">RFC</th>
-                      <th className="px-5 py-3 font-medium">Estado</th>
-                      <th className="px-3 py-3 font-medium">Acciones</th>
-                    </tr>
-                  </thead>
-                  <motion.tbody
-                    key={currentPage}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={fade}
-                    className="divide-y divide-border"
-                  >
-                    {paginatedContacts.map((contact, index) => (
-                      <tr
-                        key={contact.id}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`Ver contacto ${contact.name}`}
-                        onClick={() => openContactDetail(contact.id)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            openContactDetail(contact.id);
-                          }
-                        }}
-                        className="cursor-pointer transition-colors hover:bg-overlay-soft"
-                      >
-                        <td className="px-5 py-3.5">
-                          <div className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-[11px] font-semibold text-primary">
-                              {initials(contact.name)}
-                            </span>
-                            <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
-                              {contact.name}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                          {contact.kind}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                          {blank(contact.email)}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                          {blank(contact.phone)}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                          {blank(contact.rfc)}
-                        </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
-                          <StatusBadge status={contact.status} />
-                        </td>
-                        <td
-                          className="px-3 py-3.5"
-                          onClick={(event) => event.stopPropagation()}
-                          onKeyDown={(event) => event.stopPropagation()}
-                        >
-                          <RowActionsMenu
-                            buttonLabel={`Acciones de ${contact.name}`}
-                            opensUp={
-                              index > 0 || paginatedContacts.length - 1 === index
-                            }
-                            actions={[
-                              {
-                                label: "Ver contacto",
-                                icon: Eye,
-                                onSelect: () => openContactDetail(contact.id),
-                              },
-                              {
-                                label: "Editar",
-                                icon: Pencil,
-                                onSelect: (trigger) => openEditor(contact, trigger),
-                              },
-                              contact.status === "Activo"
-                                ? { label: "Inactivar", icon: UserMinus, danger: true }
-                                : { label: "Activar", icon: UserCheck },
-                            ]}
-                          />
-                        </td>
+                <motion.div
+                  key={currentPage}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={fade}
+                  className="w-fit min-w-full"
+                >
+                  <table className="w-full min-w-0 text-left text-sm">
+                    <thead>
+                      <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+                        <th className="px-5 py-3 font-medium">Contacto</th>
+                        <th className="px-5 py-3 font-medium">Tipo</th>
+                        <th className="px-5 py-3 font-medium">Correo</th>
+                        <th className="px-5 py-3 font-medium">Teléfono</th>
+                        <th className="px-5 py-3 font-medium">RFC</th>
+                        <th className="px-5 py-3 font-medium">Estado</th>
+                        <th className="px-3 py-3 font-medium">Acciones</th>
                       </tr>
-                    ))}
-                  </motion.tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {paginatedContacts.map((contact, index) => (
+                        <tr
+                          key={contact.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Ver contacto ${contact.name}`}
+                          onClick={() => openContactDetail(contact.id)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              openContactDetail(contact.id);
+                            }
+                          }}
+                          className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                        >
+                          <td className="px-5 py-3.5">
+                            <div className="flex items-center gap-3">
+                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-[11px] font-semibold text-primary">
+                                {initials(contact.name)}
+                              </span>
+                              <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                                {contact.name}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                            {contact.kind}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                            {blank(contact.email)}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                            {blank(contact.phone)}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                            {blank(contact.rfc)}
+                          </td>
+                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                            <StatusBadge status={contact.status} />
+                          </td>
+                          <td
+                            className="px-3 py-3.5"
+                            onClick={(event) => event.stopPropagation()}
+                            onKeyDown={(event) => event.stopPropagation()}
+                          >
+                            <RowActionsMenu
+                              buttonLabel={`Acciones de ${contact.name}`}
+                              opensUp={
+                                index > 0 || paginatedContacts.length - 1 === index
+                              }
+                              actions={[
+                                {
+                                  label: "Ver contacto",
+                                  icon: Eye,
+                                  onSelect: () => openContactDetail(contact.id),
+                                },
+                                {
+                                  label: "Editar",
+                                  icon: Pencil,
+                                  onSelect: (trigger) => openEditor(contact, trigger),
+                                },
+                                contact.status === "Activo"
+                                  ? { label: "Inactivar", icon: UserMinus, danger: true }
+                                  : { label: "Activar", icon: UserCheck },
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </motion.div>
               </div>
 
               <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">

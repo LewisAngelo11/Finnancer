@@ -619,126 +619,127 @@ export function TransferView({
                                 </div>
 
                                 <div className="min-h-91 max-w-full overflow-x-auto">
-                                    <table className="w-full min-w-0 text-left text-sm">
-                                        <thead>
-                                            <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
-                                                <th className="px-5 py-3 font-medium">Nombre</th>
-                                                <th className="px-5 py-3 font-medium">Concepto</th>
-                                                <th className="px-5 py-3 font-medium">Cuentas</th>
-                                                <th className="px-5 py-3 font-medium">Estado</th>
-                                                <th className="px-3 py-3 font-medium">Acciones</th>
-                                            </tr>
-                                        </thead>
-                                        <motion.tbody
-                                            key={loadingFrequents ? "loading" : frequentPage}
-                                            initial={{ opacity: 0 }}
-                                            animate={{ opacity: 1 }}
-                                            exit={{ opacity: 0 }}
-                                            transition={fade}
-                                            className="divide-y divide-border"
-                                        >
-                                            {loadingFrequents ? (
-                                                <FrequentsTableSkeleton />
-                                            ) : (
-                                                paginatedFrequents.map((frequent, index) => (
-                                                    <tr
-                                                        key={frequent.id}
-                                                        role="button"
-                                                        tabIndex={0}
-                                                        aria-label={`Registrar movimiento con ${frequent.name}`}
-                                                        onClick={(event) =>
-                                                            openRegisterFrequent(
-                                                                frequent,
-                                                                event.currentTarget,
-                                                            )
-                                                        }
-                                                        onKeyDown={(event) => {
-                                                            if (
-                                                                event.key === "Enter"
-                                                                || event.key === " "
-                                                            ) {
-                                                                event.preventDefault();
+                                    <motion.div
+                                        key={loadingFrequents ? "loading" : frequentPage}
+                                        initial={{ opacity: 0 }}
+                                        animate={{ opacity: 1 }}
+                                        transition={fade}
+                                        className="w-fit min-w-full"
+                                    >
+                                        <table className="w-full min-w-0 text-left text-sm">
+                                            <thead>
+                                                <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+                                                    <th className="px-5 py-3 font-medium">Nombre</th>
+                                                    <th className="px-5 py-3 font-medium">Concepto</th>
+                                                    <th className="px-5 py-3 font-medium">Cuentas</th>
+                                                    <th className="px-5 py-3 font-medium">Estado</th>
+                                                    <th className="px-3 py-3 font-medium">Acciones</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-border">
+                                                {loadingFrequents ? (
+                                                    <FrequentsTableSkeleton />
+                                                ) : (
+                                                    paginatedFrequents.map((frequent, index) => (
+                                                        <tr
+                                                            key={frequent.id}
+                                                            role="button"
+                                                            tabIndex={0}
+                                                            aria-label={`Registrar movimiento con ${frequent.name}`}
+                                                            onClick={(event) =>
                                                                 openRegisterFrequent(
                                                                     frequent,
                                                                     event.currentTarget,
-                                                                );
+                                                                )
                                                             }
-                                                        }}
-                                                        className="cursor-pointer transition-colors hover:bg-overlay-soft"
-                                                    >
-                                                        <td className="px-5 py-3.5">
-                                                            <div className="flex items-center gap-3">
-                                                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                                                                    <Bookmark className="h-4 w-4" />
-                                                                </span>
-                                                                <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
-                                                                    {frequent.name}
-                                                                </span>
-                                                            </div>
-                                                        </td>
-                                                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                                                            {frequent.concept}
-                                                        </td>
-                                                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                                                            {frequent.from_account?.name
-                                                                ?? "Sin origen"}
-                                                            {" → "}
-                                                            {frequent.to_account?.name
-                                                                ?? "Sin destino"}
-                                                        </td>
-                                                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
-                                                            <EstadoBadge
-                                                                estado={frequent.default_status}
-                                                            />
-                                                        </td>
-                                                        <td
-                                                            className="px-3 py-3.5"
-                                                            onClick={(event) =>
-                                                                event.stopPropagation()
-                                                            }
-                                                            onKeyDown={(event) =>
-                                                                event.stopPropagation()
-                                                            }
-                                                        >
-                                                            <RowActionsMenu
-                                                                buttonLabel={`Acciones de ${frequent.name}`}
-                                                                opensUp={
-                                                                    index > 0
-                                                                    || paginatedFrequents.length
-                                                                        - 1
-                                                                        === index
+                                                            onKeyDown={(event) => {
+                                                                if (
+                                                                    event.key === "Enter"
+                                                                    || event.key === " "
+                                                                ) {
+                                                                    event.preventDefault();
+                                                                    openRegisterFrequent(
+                                                                        frequent,
+                                                                        event.currentTarget,
+                                                                    );
                                                                 }
-                                                                actions={[
-                                                                    {
-                                                                        label: "Registrar movimiento",
-                                                                        icon: Plus,
-                                                                        onSelect: (trigger) =>
-                                                                            openRegisterFrequent(
-                                                                                frequent,
-                                                                                trigger,
-                                                                            ),
-                                                                    },
-                                                                    {
-                                                                        label: "Editar",
-                                                                        icon: Pencil,
-                                                                        onSelect: () =>
-                                                                            onEditFrequent?.(
-                                                                                frequent,
-                                                                            ),
-                                                                    },
-                                                                    {
-                                                                        label: "Archivar",
-                                                                        icon: Archive,
-                                                                        danger: true,
-                                                                    },
-                                                                ]}
-                                                            />
-                                                        </td>
-                                                    </tr>
-                                                ))
-                                            )}
-                                        </motion.tbody>
-                                    </table>
+                                                            }}
+                                                            className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                                                        >
+                                                            <td className="px-5 py-3.5">
+                                                                <div className="flex items-center gap-3">
+                                                                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                                                        <Bookmark className="h-4 w-4" />
+                                                                    </span>
+                                                                    <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                                                                        {frequent.name}
+                                                                    </span>
+                                                                </div>
+                                                            </td>
+                                                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                                                                {frequent.concept}
+                                                            </td>
+                                                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                                                                {frequent.from_account?.name
+                                                                    ?? "Sin origen"}
+                                                                {" → "}
+                                                                {frequent.to_account?.name
+                                                                    ?? "Sin destino"}
+                                                            </td>
+                                                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                                                                <EstadoBadge
+                                                                    estado={frequent.default_status}
+                                                                />
+                                                            </td>
+                                                            <td
+                                                                className="px-3 py-3.5"
+                                                                onClick={(event) =>
+                                                                    event.stopPropagation()
+                                                                }
+                                                                onKeyDown={(event) =>
+                                                                    event.stopPropagation()
+                                                                }
+                                                            >
+                                                                <RowActionsMenu
+                                                                    buttonLabel={`Acciones de ${frequent.name}`}
+                                                                    opensUp={
+                                                                        index > 0
+                                                                        || paginatedFrequents.length
+                                                                            - 1
+                                                                            === index
+                                                                    }
+                                                                    actions={[
+                                                                        {
+                                                                            label: "Registrar movimiento",
+                                                                            icon: Plus,
+                                                                            onSelect: (trigger) =>
+                                                                                openRegisterFrequent(
+                                                                                    frequent,
+                                                                                    trigger,
+                                                                                ),
+                                                                        },
+                                                                        {
+                                                                            label: "Editar",
+                                                                            icon: Pencil,
+                                                                            onSelect: () =>
+                                                                                onEditFrequent?.(
+                                                                                    frequent,
+                                                                                ),
+                                                                        },
+                                                                        {
+                                                                            label: "Archivar",
+                                                                            icon: Archive,
+                                                                            danger: true,
+                                                                        },
+                                                                    ]}
+                                                                />
+                                                            </td>
+                                                        </tr>
+                                                    ))
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </motion.div>
                                 </div>
 
                                 <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -863,85 +864,86 @@ export function TransferView({
                 </div>
 
                 <div className="min-h-91 max-w-full overflow-x-auto">
-                    <table className="w-full min-w-180 text-left text-sm">
-                        <thead>
-                            <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
-                                <th className="px-5 py-3 font-medium">Concepto</th>
-                                <th className="px-5 py-3 font-medium">Movimiento</th>
-                                <th className="px-5 py-3 font-medium">Estado</th>
-                                <th className="px-5 py-3 text-right font-medium">Monto</th>
-                                <th className="px-5 py-3 font-medium">Fecha y hora</th>
-                                <th className="w-12 px-3 py-3">Acciones</th>
-                            </tr>
-                        </thead>
-                        <motion.tbody
-                            key={loadingTransactions ? "loading" : currentPage}
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={fade}
-                            className="divide-y divide-border"
-                        >
-                            {loadingTransactions ? (
-                                <TransfersTableSkeleton />
-                            ) : (
-                                paginatedTransactions.map((transaction, index) => (
-                                <tr
-                                    key={transaction.id}
-                                    className="transition-colors hover:bg-overlay-soft"
-                                >
-                                    <td className="px-5 py-3.5">
-                                        <div className="flex items-center gap-3">
-                                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                                                <ArrowRightLeft className="h-4 w-4" />
-                                            </span>
-                                            <span className="font-medium text-foreground text-[12px]">
-                                                {transaction.concept}
-                                            </span>
-                                        </div>
-                                    </td>
-                                    <td className="px-5 py-3.5">
-                                        <div className="inline-flex min-w-0 items-center gap-2">
-                                            <CuentaCell
-                                                nombre={transaction.from_account?.name ?? "Sin cuenta"}
-                                                variant="origen"
-                                            />
-                                            <ArrowRight
-                                                className="h-3.5 w-3.5 shrink-0 text-faint"
-                                                aria-hidden
-                                            />
-                                            <CuentaCell
-                                                nombre={transaction.to_account?.name ?? "Sin cuenta"}
-                                                variant="destino"
-                                            />
-                                        </div>
-                                    </td>
-                                    <td className="whitespace-nowrap px-5 py-3.5">
-                                        <EstadoBadge estado={transaction.status} />
-                                    </td>
-                                    <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold tabular-nums">
-                                        ${transaction.amount.toLocaleString("es-MX")}
-                                        <p className="text-[10px]">MXN</p>
-                                    </td>
-                                    <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                                        {formatDateTime(transaction.occurred_at)}
-                                    </td>
-                                    <td className="px-3 py-3.5">
-                                        <RowActionsMenu
-                                            buttonLabel={`Acciones de ${transaction.concept}`}
-                                            opensUp={index > 0 || transactions.length - 1 === index}
-                                            actions={[
-                                                { label: "Ver transacción", icon: Eye, onSelect: () => onViewTransaction?.(transaction) },
-                                                { label: "Editar", icon: Pencil, onSelect: () => onEditTransfer?.(transaction) },
-                                                { label: "Cancelar", icon: Trash2, danger: true },
-                                            ]}
-                                        />
-                                    </td>
+                    <motion.div
+                        key={loadingTransactions ? "loading" : currentPage}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={fade}
+                        className="w-fit min-w-full"
+                    >
+                        <table className="w-full min-w-180 text-left text-sm">
+                            <thead>
+                                <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+                                    <th className="px-5 py-3 font-medium">Concepto</th>
+                                    <th className="px-5 py-3 font-medium">Movimiento</th>
+                                    <th className="px-5 py-3 font-medium">Estado</th>
+                                    <th className="px-5 py-3 text-right font-medium">Monto</th>
+                                    <th className="px-5 py-3 font-medium">Fecha y hora</th>
+                                    <th className="w-12 px-3 py-3">Acciones</th>
                                 </tr>
-                                ))
-                            )}
-                        </motion.tbody>
-                    </table>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                                {loadingTransactions ? (
+                                    <TransfersTableSkeleton />
+                                ) : (
+                                    paginatedTransactions.map((transaction, index) => (
+                                    <tr
+                                        key={transaction.id}
+                                        className="transition-colors hover:bg-overlay-soft"
+                                    >
+                                        <td className="px-5 py-3.5">
+                                            <div className="flex items-center gap-3">
+                                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                                                    <ArrowRightLeft className="h-4 w-4" />
+                                                </span>
+                                                <span className="font-medium text-foreground text-[12px]">
+                                                    {transaction.concept}
+                                                </span>
+                                            </div>
+                                        </td>
+                                        <td className="px-5 py-3.5">
+                                            <div className="inline-flex min-w-0 items-center gap-2">
+                                                <CuentaCell
+                                                    nombre={transaction.from_account?.name ?? "Sin cuenta"}
+                                                    variant="origen"
+                                                />
+                                                <ArrowRight
+                                                    className="h-3.5 w-3.5 shrink-0 text-faint"
+                                                    aria-hidden
+                                                />
+                                                <CuentaCell
+                                                    nombre={transaction.to_account?.name ?? "Sin cuenta"}
+                                                    variant="destino"
+                                                />
+                                            </div>
+                                        </td>
+                                        <td className="whitespace-nowrap px-5 py-3.5">
+                                            <EstadoBadge estado={transaction.status} />
+                                        </td>
+                                        <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold tabular-nums">
+                                            ${transaction.amount.toLocaleString("es-MX")}
+                                            <p className="text-[10px]">MXN</p>
+                                        </td>
+                                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                                            {formatDateTime(transaction.occurred_at)}
+                                        </td>
+                                        <td className="px-3 py-3.5">
+                                            <RowActionsMenu
+                                                buttonLabel={`Acciones de ${transaction.concept}`}
+                                                opensUp={index > 0 || transactions.length - 1 === index}
+                                                actions={[
+                                                    { label: "Ver transacción", icon: Eye, onSelect: () => onViewTransaction?.(transaction) },
+                                                    { label: "Editar", icon: Pencil, onSelect: () => onEditTransfer?.(transaction) },
+                                                    { label: "Cancelar", icon: Trash2, danger: true },
+                                                ]}
+                                            />
+                                        </td>
+                                    </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    </motion.div>
                 </div>
 
                 <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">

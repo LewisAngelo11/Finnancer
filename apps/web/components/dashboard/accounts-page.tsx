@@ -164,118 +164,119 @@ function AccountsTable({
   return (
     <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
       <div className="min-h-91 max-w-full overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead>
-            <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
-              <th className="px-5 py-3.5 font-medium">Cuenta</th>
-              <th className="px-5 py-3.5 font-medium">Tipo y terminación</th>
-              <th className="px-5 py-3.5 text-right font-medium">Saldo actual</th>
-              <th className="px-5 py-3.5 font-medium">Conexión</th>
-              <th className="px-5 py-3.5 font-medium">Conciliación</th>
-              <th className="px-5 py-3.5">Acciones</th>
-            </tr>
-          </thead>
-          <motion.tbody
-            key={currentPage}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={fade}
-            className="divide-y divide-border"
-          >
-            {paginatedAccounts.map((account, index) => {
-              const Icon = account.type === "cash" ? Banknote : Landmark;
-              const formattedBalance = new Intl.NumberFormat("es-MX", {
-                style: "currency",
-                currency: account.currency === "USD" ? "USD" : "MXN",
-                minimumFractionDigits: 2,
-              }).format(
-                Number.isFinite(account.current_balance)
-                  ? account.current_balance
-                  : 0,
-              );
+        <motion.div
+          key={currentPage}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={fade}
+          className="w-fit min-w-full"
+        >
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
+                <th className="px-5 py-3.5 font-medium">Cuenta</th>
+                <th className="px-5 py-3.5 font-medium">Tipo y terminación</th>
+                <th className="px-5 py-3.5 text-right font-medium">Saldo actual</th>
+                <th className="px-5 py-3.5 font-medium">Conexión</th>
+                <th className="px-5 py-3.5 font-medium">Conciliación</th>
+                <th className="px-5 py-3.5">Acciones</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {paginatedAccounts.map((account, index) => {
+                const Icon = account.type === "cash" ? Banknote : Landmark;
+                const formattedBalance = new Intl.NumberFormat("es-MX", {
+                  style: "currency",
+                  currency: account.currency === "USD" ? "USD" : "MXN",
+                  minimumFractionDigits: 2,
+                }).format(
+                  Number.isFinite(account.current_balance)
+                    ? account.current_balance
+                    : 0,
+                );
 
-              return (
-                <tr
-                  key={account.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Ver cuenta ${account.name}`}
-                  onClick={(event) => onView(account, event.currentTarget)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onView(account, event.currentTarget);
-                    }
-                  }}
-                  className="cursor-pointer transition-colors hover:bg-overlay-soft"
-                >
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="whitespace-nowrap font-semibold text-foreground">
-                          {account.name}
-                        </p>
-                        <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
-                          {account.institution ?? "Fondos en efectivo"}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-5 py-4 text-muted-foreground">
-                    <p className="whitespace-nowrap">
-                      {accountTypeLabels[account.type]}
-                    </p>
-                    <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
-                      {account.last_four
-                        ? `•••• ${account.last_four}`
-                        : "Sin terminación"}
-                    </p>
-                  </td>
-                  <td className="whitespace-nowrap px-5 py-4 text-right">
-                    <p className="font-display text-sm font-bold text-foreground">
-                      {formattedBalance}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-subtle">
-                      {account.currency}
-                    </p>
-                  </td>
-                  <td className="whitespace-nowrap px-5 py-4">Manual</td>
-                  <td className="whitespace-nowrap px-5 py-4">Pendiente</td>
-                  <td
-                    className="z-10 px-3 py-4"
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => event.stopPropagation()}
-                  >
-                    <RowActionsMenu
-                      buttonLabel={`Acciones de ${account.name}`}
-                      opensUp={
-                        index > 0 || paginatedAccounts.length - 1 === index
+                return (
+                  <tr
+                    key={account.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Ver cuenta ${account.name}`}
+                    onClick={(event) => onView(account, event.currentTarget)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        onView(account, event.currentTarget);
                       }
-                      actions={[
-                        {
-                          label: "Ver cuenta",
-                          icon: Wallet,
-                          onSelect: (trigger) => onView(account, trigger),
-                        },
-                        {
-                          label: "Editar",
-                          icon: Pencil,
-                          onSelect: (trigger) => onEdit(account, trigger),
-                        },
-                        { label: "Conciliar", icon: Scale },
-                        { label: "Archivar", icon: Archive, danger: true },
-                      ]}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </motion.tbody>
-        </table>
+                    }}
+                    className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                  >
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="whitespace-nowrap font-semibold text-foreground">
+                            {account.name}
+                          </p>
+                          <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
+                            {account.institution ?? "Fondos en efectivo"}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-5 py-4 text-muted-foreground">
+                      <p className="whitespace-nowrap">
+                        {accountTypeLabels[account.type]}
+                      </p>
+                      <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
+                        {account.last_four
+                          ? `•••• ${account.last_four}`
+                          : "Sin terminación"}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4 text-right">
+                      <p className="font-display text-sm font-bold text-foreground">
+                        {formattedBalance}
+                      </p>
+                      <p className="mt-0.5 text-[10px] text-subtle">
+                        {account.currency}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-4">Manual</td>
+                    <td className="whitespace-nowrap px-5 py-4">Pendiente</td>
+                    <td
+                      className="z-10 px-3 py-4"
+                      onClick={(event) => event.stopPropagation()}
+                      onKeyDown={(event) => event.stopPropagation()}
+                    >
+                      <RowActionsMenu
+                        buttonLabel={`Acciones de ${account.name}`}
+                        opensUp={
+                          index > 0 || paginatedAccounts.length - 1 === index
+                        }
+                        actions={[
+                          {
+                            label: "Ver cuenta",
+                            icon: Wallet,
+                            onSelect: (trigger) => onView(account, trigger),
+                          },
+                          {
+                            label: "Editar",
+                            icon: Pencil,
+                            onSelect: (trigger) => onEdit(account, trigger),
+                          },
+                          { label: "Conciliar", icon: Scale },
+                          { label: "Archivar", icon: Archive, danger: true },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </motion.div>
       </div>
 
       <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">

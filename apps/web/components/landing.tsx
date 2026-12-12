@@ -13,14 +13,12 @@ import { Footer } from "./footer";
 import { LoginModal } from "./login-modal";
 import { RegisterModal } from "./register-modal";
 import { type ModalOrigin } from "./auth-modal-shell";
-import { hasLocalSession } from "@/lib/session";
 
-export function Landing({ initialHasSession }: { initialHasSession: boolean }) {
+export function Landing({ hasSession }: { hasSession: boolean }) {
   const [loginOpen, setLoginOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [loginOrigin, setLoginOrigin] = useState<ModalOrigin | null>(null);
   const [registerOrigin, setRegisterOrigin] = useState<ModalOrigin | null>(null);
-  const [hasSession] = useState(() => initialHasSession || hasLocalSession());
 
   const openLogin = (origin: ModalOrigin | null) => {
     setLoginOrigin(origin);

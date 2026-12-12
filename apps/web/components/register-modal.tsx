@@ -16,7 +16,6 @@ import { type ModalOrigin } from "./auth-modal-shell";
 import { GsapAuthModalShell } from "./gsap-auth-modal-shell";
 import { SocialAuth } from "./social-auth";
 import { Logo } from "./logo";
-import { markSessionActive } from "@/lib/session";
 import { ApiError } from "@/lib/services/api";
 import { register } from "@/lib/services/auth";
 
@@ -57,7 +56,6 @@ export function RegisterModal({
         return;
       }
 
-      markSessionActive();
       router.replace("/onboarding");
     } catch (error) {
       setError(

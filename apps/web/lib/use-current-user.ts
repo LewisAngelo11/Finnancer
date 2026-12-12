@@ -15,20 +15,40 @@ export function useCurrentUser(): UseCurrentUserResult {
 
   useEffect(() => {
     let cancelled = false;
+    let checking = false;
 
-    (async () => {
+    async function checkUser() {
+      if (checking) return;
+      checking = true;
       try {
         const currentUser = await getCurrentUser();
         if (!cancelled) setUser(currentUser);
       } catch {
-        if (!cancelled) setUser(null);
+        // apiRequest redirige ante un 401. Un fallo de red no invalida la sesión.
       } finally {
+        checking = false;
         if (!cancelled) setLoading(false);
       }
-    })();
+    }
+
+    function onResume() {
+      if (document.visibilityState === "visible") void checkUser();
+    }
+
+    function onPageShow(event: PageTransitionEvent) {
+      if (event.persisted) onResume();
+    }
+
+    void checkUser();
+    window.addEventListener("focus", onResume);
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("pageshow", onPageShow);
 
     return () => {
       cancelled = true;
+      window.removeEventListener("focus", onResume);
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("pageshow", onPageShow);
     };
   }, []);
 

@@ -27,7 +27,6 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { markSessionActive } from "@/lib/session";
 import { completeOnboarding } from "@/lib/services/onboarding";
 import {
   PLANS,
@@ -370,7 +369,6 @@ export function Onboarding() {
       return;
     }
 
-    markSessionActive();
     router.replace("/app");
   };
 

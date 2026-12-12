@@ -5,5 +5,5 @@ export default async function HomePage() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
 
-  return <Landing initialHasSession={Boolean(data.user)} />;
+  return <Landing hasSession={Boolean(data.user)} />;
 }

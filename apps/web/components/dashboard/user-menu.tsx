@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCurrentUser } from "@/lib/use-current-user";
-import { clearSessionActive } from "@/lib/session";
 import { logout } from "@/lib/services/auth";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -51,7 +50,6 @@ export function UserMenu() {
       try {
         await logout();
       } finally {
-        clearSessionActive();
         setOpen(false);
         router.replace("/");
         router.refresh();

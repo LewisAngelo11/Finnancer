@@ -6,7 +6,6 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/use-current-user";
 import { useTheme, type Theme } from "../theme-provider";
-import { clearSessionActive } from "@/lib/session";
 import { logout } from "@/lib/services/auth";
 import {
   getCurrentFinancialSpace,
@@ -380,7 +379,6 @@ export function SettingsView() {
       try {
         await logout();
       } finally {
-        clearSessionActive();
         router.replace("/");
         router.refresh();
       }

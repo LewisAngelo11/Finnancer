@@ -1,13 +1,12 @@
 "use client";
 
-import { useState, type FormEvent, useEffect } from "react";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { type ModalOrigin } from "./auth-modal-shell";
 import { GsapAuthModalShell } from "./gsap-auth-modal-shell";
 import { SocialAuth } from "./social-auth";
 import { Logo } from "./logo";
-import { markSessionActive } from "@/lib/session";
 import { ApiError } from "@/lib/services/api";
 import { login } from "@/lib/services/auth";
 
@@ -25,8 +24,15 @@ export function LoginModal({
   origin,
 }: LoginModalProps) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [rememberMe, setRememberMe] = useState(false);
+  const [email, setEmail] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem("email") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [rememberMe, setRememberMe] = useState(Boolean(email));
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -42,12 +48,14 @@ export function LoginModal({
     try {
       await login({ email, password });
 
-      markSessionActive();
-      
-      if (rememberMe) {
-        localStorage.setItem("email", email);
-      } else {
-        localStorage.removeItem("email");
+      try {
+        if (rememberMe) {
+          localStorage.setItem("email", email);
+        } else {
+          localStorage.removeItem("email");
+        }
+      } catch {
+        // El navegador puede bloquear el almacenamiento aunque el inicio de sesión funcione.
       }
 
       router.replace("/app");
@@ -61,14 +69,6 @@ export function LoginModal({
       setLoading(false);
     }
   }
-
-  useEffect(() => {
-    const savedEmail = localStorage.getItem("email");
-    if (savedEmail) {
-      setEmail(savedEmail);
-      setRememberMe(true);
-    }
-  }, []);
 
   return (
     <GsapAuthModalShell open={open} onClose={onClose} origin={origin}>

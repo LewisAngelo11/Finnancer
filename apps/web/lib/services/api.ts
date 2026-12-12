@@ -1,3 +1,5 @@
+import { isProtectedPath } from "@/lib/session";
+
 export class ApiError extends Error {
   constructor(message: string) {
     super(message);
@@ -29,6 +31,14 @@ export async function apiRequest<T>(
   const data: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      typeof window !== "undefined" &&
+      isProtectedPath(window.location.pathname)
+    ) {
+      window.location.replace("/");
+    }
+
     const message =
       data &&
       typeof data === "object" &&

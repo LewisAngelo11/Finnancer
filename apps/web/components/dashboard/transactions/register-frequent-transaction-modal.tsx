@@ -5,17 +5,27 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   Bookmark,
+  CheckCircle,
   Clock,
   ExternalLink,
+  Loader2,
   ShoppingCart,
+  XCircle,
 } from "lucide-react";
+import toast from "react-hot-toast";
 
 import { DateInput } from "../../ui/date-input";
+import { MoneyInput } from "../../ui/money-input";
 import { TimeInput } from "../../ui/time-input";
 import { GsapZoomModalShell } from "../gsap-zoom-modal-shell";
 import type { ModalOrigin } from "../../auth-modal-shell";
 import type { FrequentTransactionRecord } from "@/lib/services/frequent-transactions";
-import type { TransactionType } from "@/lib/services/transactions";
+import {
+  createTransaction,
+  type TransactionInput,
+  type TransactionType,
+} from "@/lib/services/transactions";
+import { ApiError } from "@/lib/services/api";
 
 const fieldClasses =
   "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4 transition-colors focus-within:border-primary/50";
@@ -132,11 +142,11 @@ export type RegisterFrequentTransactionModalProps = {
   frequent: FrequentTransactionRecord | null;
   origin?: ModalOrigin | null;
   onClose: () => void;
+  onSuccess?: () => void;
 };
 
 /**
  * Modal para registrar un movimiento real a partir de una plantilla frecuente.
- * Solo diseño/UI por ahora: no llama a la API.
  * La nota adicional se prellena desde la plantilla pero solo viaja con la
  * transacción (no se escribe de vuelta en el frecuente).
  */
@@ -145,6 +155,7 @@ export function RegisterFrequentTransactionModal({
   frequent,
   origin = null,
   onClose,
+  onSuccess,
 }: RegisterFrequentTransactionModalProps) {
   const titleId = useId();
   const [amount, setAmount] = useState("");
@@ -152,6 +163,7 @@ export function RegisterFrequentTransactionModal({
   const [time, setTime] = useState("");
   const [useCurrentDateTime, setUseCurrentDateTime] = useState(false);
   const [notes, setNotes] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!open || !frequent) return;
@@ -161,21 +173,87 @@ export function RegisterFrequentTransactionModal({
     setTime("");
     setUseCurrentDateTime(false);
     setNotes(frequent.notes ?? "");
+    setLoading(false);
   }, [open, frequent]);
 
   const copy = frequent ? TYPE_COPY[frequent.type] : null;
   const TypeIcon = copy?.icon ?? Bookmark;
   const summaryRows = frequent ? buildSummaryRows(frequent) : [];
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // Lógica de API pendiente.
+    if (!frequent || loading) return;
+
+    const parsedAmount = Number(amount.replace(/[^\d.]/g, ""));
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      toast.error("El monto debe ser mayor a 0.", {
+        icon: <XCircle className="h-5 w-5 text-red-400" />,
+      });
+      return;
+    }
+
+    const submitDate = useCurrentDateTime ? nowDateValue() : date;
+    const submitTime = useCurrentDateTime ? nowTimeValue() : time;
+    if (!submitDate || !submitTime) {
+      toast.error("Indica la fecha y la hora.", {
+        icon: <XCircle className="h-5 w-5 text-red-400" />,
+      });
+      return;
+    }
+
+    const body: TransactionInput = {
+      type: frequent.type,
+      concept: frequent.concept,
+      payment_method: frequent.payment_method,
+      amount: parsedAmount,
+      date: submitDate,
+      time: submitTime,
+      reference: frequent.reference,
+      from_account_id: frequent.from_account_id,
+      to_account_id: frequent.to_account_id,
+      contact_id: frequent.contact_id,
+      category_id: frequent.category_id,
+      status: frequent.default_status,
+      notes: notes.trim() ? notes.trim() : null,
+    };
+
+    try {
+      setLoading(true);
+      await createTransaction(body);
+      toast.success("¡Transacción creada con éxito!", {
+        icon: <CheckCircle className="h-5 w-5 text-primary" />,
+      });
+      onSuccess?.();
+      onClose();
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : "No se pudo registrar la transacción.",
+        { icon: <XCircle className="h-5 w-5 text-red-400" /> },
+      );
+    } finally {
+      setLoading(false);
+    }
   }
+
+  const setCurrentDateTime = () => {
+    setUseCurrentDateTime((prev) => {
+      if (prev) {
+        setDate("");
+        setTime("");
+        return false;
+      }
+      setDate(nowDateValue());
+      setTime(nowTimeValue());
+      return true;
+    });
+  };
 
   return (
     <GsapZoomModalShell
       open={open && frequent !== null}
-      onClose={onClose}
+      onClose={loading ? () => {} : onClose}
       origin={origin}
       labelledBy={titleId}
       panelClassName="relative h-dvh w-full sm:h-auto sm:max-w-[38.4rem]"
@@ -236,15 +314,14 @@ export function RegisterFrequentTransactionModal({
               </label>
               <div className={fieldClasses}>
                 <span className="shrink-0 text-sm font-medium text-subtle">$</span>
-                <input
+                <MoneyInput
                   id="register-frequent-amount"
-                  type="text"
-                  inputMode="decimal"
                   required
-                  placeholder="0.00"
+                  disabled={loading}
                   value={amount}
-                  onChange={(event) => setAmount(event.target.value)}
-                  className={`${inputClasses} font-semibold tabular-nums`}
+                  onChange={setAmount}
+                  placeholder="0.00"
+                  className={`${inputClasses} font-semibold tabular-nums disabled:cursor-not-allowed`}
                 />
                 <span className="shrink-0 text-xs font-medium text-faint">MXN</span>
               </div>
@@ -259,7 +336,7 @@ export function RegisterFrequentTransactionModal({
                   <DateInput
                     id="register-frequent-date"
                     required
-                    disabled={useCurrentDateTime}
+                    disabled={useCurrentDateTime || loading}
                     value={date}
                     onValueChange={setDate}
                   />
@@ -271,7 +348,7 @@ export function RegisterFrequentTransactionModal({
                   <TimeInput
                     id="register-frequent-time"
                     required
-                    disabled={useCurrentDateTime}
+                    disabled={useCurrentDateTime || loading}
                     value={time}
                     onValueChange={setTime}
                   />
@@ -282,19 +359,9 @@ export function RegisterFrequentTransactionModal({
                 type="button"
                 role="switch"
                 aria-checked={useCurrentDateTime}
-                onClick={() => {
-                  setUseCurrentDateTime((prev) => {
-                    if (prev) {
-                      setDate("");
-                      setTime("");
-                      return false;
-                    }
-                    setDate(nowDateValue());
-                    setTime(nowTimeValue());
-                    return true;
-                  });
-                }}
-                className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${
+                disabled={loading}
+                onClick={setCurrentDateTime}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                   useCurrentDateTime
                     ? "border-primary/25 bg-primary/10"
                     : "border-border bg-overlay hover:border-border"
@@ -358,15 +425,24 @@ export function RegisterFrequentTransactionModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground"
+                disabled={loading}
+                className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="btn-glow inline-flex items-center justify-center rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover"
+                disabled={loading}
+                className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground transition-colors hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Registrar transacción
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Registrando…
+                  </>
+                ) : (
+                  "Registrar transacción"
+                )}
               </button>
             </div>
           </form>

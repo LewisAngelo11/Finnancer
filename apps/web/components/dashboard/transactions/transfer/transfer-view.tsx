@@ -408,6 +408,11 @@ export function TransferView({
         };
     }, []);
 
+    const onSuccess = async () => {
+        const all = await listTransactions();
+        setTransactions(transactionOf(all, "transfer"));
+    }
+
     const totalMovilizado = transactions.reduce((acc, transfer) => acc + transfer.amount, 0);
     const totalTransferenciasCompletadas = transactions.filter((transfer) => transfer.status === "completed").length
 
@@ -879,6 +884,7 @@ export function TransferView({
                     frequent={registerFrequent}
                     origin={registerOrigin}
                     onClose={closeRegisterFrequent}
+                    onSuccess={onSuccess}
                 />
             </div>
         </>

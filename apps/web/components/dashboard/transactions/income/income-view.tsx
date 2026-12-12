@@ -426,6 +426,11 @@ export function IncomeView({
     setCategoryOpen(false);
   }
 
+  const onSuccess = async () => {
+    const all = await listTransactions();
+    setTransactions(transactionOf(all, "income"));
+  }
+
   // Obtener los ingresos cobrados
   const ingresosCobrados = transactions
     .filter((income) => income.status === "collected")
@@ -874,6 +879,7 @@ export function IncomeView({
           frequent={registerFrequent}
           origin={registerOrigin}
           onClose={closeRegisterFrequent}
+          onSuccess={onSuccess}
         />
       </div>
 

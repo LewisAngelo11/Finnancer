@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 
+import { MoneyInput } from "../../ui/money-input";
 import { Select } from "../../ui/select";
 import { listContacts, type ContactRecord } from "@/lib/services/contacts";
 import {
@@ -671,17 +672,15 @@ export function FrequentTransactionForm({
                 }`}
               >
                 <DollarSign className="h-4 w-4 shrink-0 text-subtle" />
-                <input
+                <MoneyInput
                   id={`${kind}-frequent-amount`}
-                  type="text"
                   required={usarMontoPorDefecto}
                   disabled={!usarMontoPorDefecto}
-                  inputMode="decimal"
-                  placeholder="0,00"
+                  placeholder="0.00"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className={`${inputClasses} disabled:cursor-not-allowed ${
-                    kind === "transfer" ? "font-semibold tabular-nums" : ""
+                  onChange={setAmount}
+                  className={`${inputClasses} tabular-nums disabled:cursor-not-allowed ${
+                    kind === "transfer" ? "font-semibold" : ""
                   }`}
                 />
                 {kind === "transfer" ? (

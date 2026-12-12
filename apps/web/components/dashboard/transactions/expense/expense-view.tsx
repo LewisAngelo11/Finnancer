@@ -434,6 +434,11 @@ export function ExpenseView({
     setCategoryOpen(false);
   }
 
+  const onSuccess = async () => {
+    const all = await listTransactions();
+    setTransactions(transactionOf(all, "expense"));
+  }
+
   const gastoMensual = transactions.filter(expense => expense.status === "paid")
     .reduce((acc, expense) => acc + expense.amount, 0);
     
@@ -907,6 +912,7 @@ export function ExpenseView({
           frequent={registerFrequent}
           origin={registerOrigin}
           onClose={closeRegisterFrequent}
+          onSuccess={onSuccess}
         />
       </div>
 

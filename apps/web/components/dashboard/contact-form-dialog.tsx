@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useId, useState, type SubmitEvent } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useId, useState, type SubmitEvent } from "react";
 import { Loader2, Pencil, Plus, X } from "lucide-react";
 
 import { Select } from "@/components/ui/select";
 import { ApiError } from "@/lib/services/api";
+import type { ModalOrigin } from "@/components/auth-modal-shell";
+import { GsapZoomModalShell } from "@/components/dashboard/gsap-zoom-modal-shell";
 
 export type ContactKind = "Cliente" | "Proveedor" | "Ambos";
 export type PersonType = "" | "fisica" | "moral";
@@ -57,12 +58,14 @@ function FieldLabel({
 export function ContactFormDialog({
   open,
   contact = null,
+  origin = null,
   onClose,
   onCreate,
   onUpdate,
 }: {
   open: boolean;
   contact?: ContactDraft | null;
+  origin?: ModalOrigin | null;
   onClose: () => void;
   onCreate: (contact: ContactDraft) => Promise<void>;
   onUpdate?: (contact: ContactDraft) => Promise<void>;
@@ -81,22 +84,10 @@ export function ContactFormDialog({
   const [submitError, setSubmitError] = useState("");
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !saving) onClose();
-    }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [onClose, open, saving]);
+  function closeForm() {
+    if (saving) return;
+    onClose();
+  }
 
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -162,53 +153,37 @@ export function ContactFormDialog({
   }
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="fixed inset-0 z-60 flex items-end justify-center p-0 sm:items-center sm:p-6"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+    <GsapZoomModalShell
+      open={open}
+      onClose={closeForm}
+      origin={origin}
+      labelledBy={titleId}
+      showCloseButton={false}
+      panelClassName="relative h-dvh w-full sm:h-auto sm:max-w-2xl"
+    >
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-5 sm:rounded-t-3xl sm:px-7">
+        <div>
+          <h2 id={titleId} className="font-display text-xl font-bold">
+            {editing ? "Editar contacto" : "Agregar contacto"}
+          </h2>
+          <p className="mt-1 text-sm text-subtle">
+            {editing
+              ? "Actualiza los datos de este contacto."
+              : "Registra un cliente, un proveedor o ambos."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={closeForm}
+          disabled={saving}
+          aria-label="Cerrar"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-subtle transition-colors hover:bg-overlay hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <button
-            type="button"
-            aria-label="Cerrar formulario"
-            onClick={saving ? undefined : onClose}
-            className="absolute inset-0 bg-background/75 backdrop-blur-sm"
-          />
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby={titleId}
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            className="relative max-h-full w-full overflow-y-auto border border-border bg-surface shadow-2xl sm:max-w-2xl sm:rounded-3xl"
-          >
-            <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-5 sm:px-7">
-              <div>
-                <h2 id={titleId} className="font-display text-xl font-bold">
-                  {editing ? "Editar contacto" : "Agregar contacto"}
-                </h2>
-                <p className="mt-1 text-sm text-subtle">
-                  {editing
-                    ? "Actualiza los datos de este contacto."
-                    : "Registra un cliente, un proveedor o ambos."}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={saving}
-                aria-label="Cerrar"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-subtle transition-colors hover:bg-overlay hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+          <X className="h-4 w-4" />
+        </button>
+      </div>
 
-            <form onSubmit={handleSubmit} noValidate className="p-5 sm:p-7">
+      <form onSubmit={handleSubmit} noValidate className="p-5 sm:p-7">
               <div className="space-y-8">
                 <section>
                   <h3 className="font-display text-sm font-semibold">Información general</h3>
@@ -370,7 +345,7 @@ export function ContactFormDialog({
               <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={closeForm}
                   disabled={saving}
                   className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
                 >
@@ -395,9 +370,6 @@ export function ContactFormDialog({
                 </button>
               </div>
             </form>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    </GsapZoomModalShell>
   );
 }

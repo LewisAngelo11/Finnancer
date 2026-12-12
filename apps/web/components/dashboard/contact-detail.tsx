@@ -339,7 +339,7 @@ export function ContactDetail({
 }: {
   contact: ContactSummary;
   onBack: () => void;
-  onEdit: () => void;
+  onEdit: (trigger: HTMLElement) => void;
 }) {
   const [tab, setTab] = useState<DetailTab>("resumen");
   const [activityFilter, setActivityFilter] = useState<ActivityFilter>("todo");
@@ -415,7 +415,7 @@ export function ContactDetail({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={onEdit}
+            onClick={(event) => onEdit(event.currentTarget)}
             className="inline-flex items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-overlay"
           >
             <Pencil className="h-4 w-4" />

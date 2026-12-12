@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   AlertCircle,
   Archive,
@@ -9,6 +9,8 @@ import {
   CalendarCheck2,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   CreditCard,
   Landmark,
@@ -19,13 +21,18 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import React, { SetStateAction, useEffect, useState } from "react";
+import React, { SetStateAction, useEffect, useId, useState } from "react";
 
 import { DateInput } from "@/components/ui/date-input";
 import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AccountDetail } from "@/components/dashboard/account-detail";
 import { RowActionsMenu } from "@/components/dashboard/row-actions-menu";
+import { GsapZoomModalShell } from "@/components/dashboard/gsap-zoom-modal-shell";
+import {
+  modalOriginFromElement,
+  type ModalOrigin,
+} from "@/components/auth-modal-shell";
 import {
   createFinancialAccount,
   listFinancialAccounts,
@@ -33,6 +40,8 @@ import {
   type AccountType,
   type FinancialAccount,
 } from "@/lib/services/accounts";
+
+type AccountDialogMode = "crear" | "editar";
 type ConnectionStatus = "manual" | "connected" | "attention";
 type ReconciliationStatus = "reconciled" | "pending" | "none" | "not_applicable";
 
@@ -132,12 +141,29 @@ function AccountsTable({
   onEdit,
 }: {
   accounts: FinancialAccount[];
-  onView: (account: FinancialAccount) => void;
-  onEdit: (account: FinancialAccount) => void;
+  onView: (account: FinancialAccount, trigger: HTMLElement) => void;
+  onEdit: (account: FinancialAccount, trigger: HTMLElement) => void;
 }) {
+  const reduceMotion = useReducedMotion();
+  const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
+  const itemsPerPage = 5;
+  const [currentPage, setCurrentPage] = useState(1);
+  const totalPages = Math.ceil(accountRows.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedAccounts = accountRows.slice(startIndex, endIndex);
+
+  useEffect(() => {
+    if (totalPages === 0) {
+      setCurrentPage(1);
+      return;
+    }
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
+
   return (
     <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
-      <div className="max-w-full overflow-x-auto">
+      <div className="min-h-91 max-w-full overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
@@ -149,17 +175,41 @@ function AccountsTable({
               <th className="px-5 py-3.5">Acciones</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
-            {accountRows.map((account, index) => {
+          <motion.tbody
+            key={currentPage}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={fade}
+            className="divide-y divide-border"
+          >
+            {paginatedAccounts.map((account, index) => {
               const Icon = account.type === "cash" ? Banknote : Landmark;
               const formattedBalance = new Intl.NumberFormat("es-MX", {
                 style: "currency",
                 currency: account.currency === "USD" ? "USD" : "MXN",
                 minimumFractionDigits: 2,
-              }).format(Number.isFinite(account.current_balance) ? account.current_balance : 0);
+              }).format(
+                Number.isFinite(account.current_balance)
+                  ? account.current_balance
+                  : 0,
+              );
 
               return (
-                <tr key={account.id} className="transition-colors hover:bg-overlay-soft">
+                <tr
+                  key={account.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Ver cuenta ${account.name}`}
+                  onClick={(event) => onView(account, event.currentTarget)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onView(account, event.currentTarget);
+                    }
+                  }}
+                  className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                >
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
@@ -176,32 +226,46 @@ function AccountsTable({
                     </div>
                   </td>
                   <td className="px-5 py-4 text-muted-foreground">
-                    <p className="whitespace-nowrap">{accountTypeLabels[account.type]}</p>
+                    <p className="whitespace-nowrap">
+                      {accountTypeLabels[account.type]}
+                    </p>
                     <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
-                      {account.last_four ? `•••• ${account.last_four}` : "Sin terminación"}
+                      {account.last_four
+                        ? `•••• ${account.last_four}`
+                        : "Sin terminación"}
                     </p>
                   </td>
                   <td className="whitespace-nowrap px-5 py-4 text-right">
                     <p className="font-display text-sm font-bold text-foreground">
                       {formattedBalance}
                     </p>
-                    <p className="mt-0.5 text-[10px] text-subtle">{account.currency}</p>
+                    <p className="mt-0.5 text-[10px] text-subtle">
+                      {account.currency}
+                    </p>
                   </td>
-                  <td className="whitespace-nowrap px-5 py-4">
-                    {/* <ConnectionBadge status={account.connectionStatus} /> */}
-                    Manual
-                  </td>
-                  <td className="whitespace-nowrap px-5 py-4">
-                    {/* <ReconciliationBadge account={account} /> */}
-                    Pendiente
-                  </td>
-                  <td className="z-10 px-3 py-4">
+                  <td className="whitespace-nowrap px-5 py-4">Manual</td>
+                  <td className="whitespace-nowrap px-5 py-4">Pendiente</td>
+                  <td
+                    className="z-10 px-3 py-4"
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
                     <RowActionsMenu
                       buttonLabel={`Acciones de ${account.name}`}
-                      opensUp={index > 0 || accountRows.length - 1 === index}
+                      opensUp={
+                        index > 0 || paginatedAccounts.length - 1 === index
+                      }
                       actions={[
-                        { label: "Ver cuenta", icon: Wallet, onSelect: () => onView(account) },
-                        { label: "Editar", icon: Pencil, onSelect: () => onEdit(account) },
+                        {
+                          label: "Ver cuenta",
+                          icon: Wallet,
+                          onSelect: (trigger) => onView(account, trigger),
+                        },
+                        {
+                          label: "Editar",
+                          icon: Pencil,
+                          onSelect: (trigger) => onEdit(account, trigger),
+                        },
                         { label: "Conciliar", icon: Scale },
                         { label: "Archivar", icon: Archive, danger: true },
                       ]}
@@ -210,8 +274,53 @@ function AccountsTable({
                 </tr>
               );
             })}
-          </tbody>
+          </motion.tbody>
         </table>
+      </div>
+
+      <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs text-muted-foreground">
+          Mostrando {accountRows.length > 0 ? startIndex + 1 : "0"}–
+          {endIndex <= accountRows.length
+            ? `${endIndex}`
+            : `${accountRows.length}`}{" "}
+          de {accountRows.length}{" "}
+          {accountRows.length === 1 ? "cuenta" : "cuentas"}
+        </p>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={currentPage === 1 || totalPages === 0}
+            onClick={() => setCurrentPage((prev) => prev - 1)}
+            aria-label="Página anterior"
+            className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          {Array.from({ length: totalPages }, (_, index) => (
+            <button
+              key={index}
+              type="button"
+              onClick={() => setCurrentPage(index + 1)}
+              className={`${
+                currentPage === index + 1
+                  ? "border-muted bg-overlay-strong text-muted-foreground/80"
+                  : "border-border bg-white text-muted-foreground"
+              } grid h-8 w-8 place-items-center rounded-lg border text-sm font-medium`}
+            >
+              {index + 1}
+            </button>
+          ))}
+          <button
+            type="button"
+            disabled={currentPage >= totalPages || totalPages === 0}
+            onClick={() => setCurrentPage((prev) => prev + 1)}
+            aria-label="Página siguiente"
+            className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -224,7 +333,7 @@ function AccountsTableSkeleton() {
       aria-label="Cargando cuentas"
       className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
     >
-      <div className="max-w-full overflow-x-auto">
+      <div className="min-h-91 max-w-full overflow-x-auto">
         <table className="w-full text-left text-xs">
           <thead>
             <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
@@ -239,7 +348,7 @@ function AccountsTableSkeleton() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {Array.from({ length: 3 }, (_, index) => (
+            {Array.from({ length: 5 }, (_, index) => (
               <tr key={index}>
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-3">
@@ -276,11 +385,23 @@ function AccountsTableSkeleton() {
           </tbody>
         </table>
       </div>
+      <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <Skeleton width={148} height={12} radius={6} />
+        <div className="flex items-center gap-1">
+          <Skeleton width={32} height={32} radius={8} />
+          <Skeleton width={32} height={32} radius={8} />
+          <Skeleton width={32} height={32} radius={8} />
+        </div>
+      </div>
     </div>
   );
 }
 
-function EmptyAccounts({ onAdd }: { onAdd: () => void }) {
+function EmptyAccounts({
+  onAdd,
+}: {
+  onAdd: (trigger: HTMLElement) => void;
+}) {
   return (
     <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
       <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
@@ -292,7 +413,7 @@ function EmptyAccounts({ onAdd }: { onAdd: () => void }) {
       </p>
       <button
         type="button"
-        onClick={onAdd}
+        onClick={(event) => onAdd(event.currentTarget)}
         className="btn-glow mt-6 inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover"
       >
         <Plus className="h-4 w-4" />
@@ -301,6 +422,20 @@ function EmptyAccounts({ onAdd }: { onAdd: () => void }) {
     </div>
   );
 }
+
+const accountDialogCopy: Record<
+  AccountDialogMode,
+  { title: string; subtitle: string }
+> = {
+  crear: {
+    title: "Agregar cuenta",
+    subtitle: "Registra dónde administras tu dinero.",
+  },
+  editar: {
+    title: "Editar cuenta",
+    subtitle: "Actualiza los datos de esta cuenta.",
+  },
+};
 
 function formatStoredBalance(amount: number) {
   return new Intl.NumberFormat("es-MX", {
@@ -311,16 +446,21 @@ function formatStoredBalance(amount: number) {
 
 function AddAccountDialog({
   open,
+  mode,
   account,
+  origin,
   setAccounts,
   onClose,
 }: {
   open: boolean;
+  mode: AccountDialogMode;
   account: FinancialAccount | null;
+  origin: ModalOrigin | null;
   setAccounts: React.Dispatch<SetStateAction<FinancialAccount[]>>;
   onClose: () => void;
 }) {
-  const editing = account !== null;
+  const titleId = useId();
+  const editing = mode === "editar";
   const [accountName, setAccountName] = useState(account?.name ?? "");
   const [institution, setInstitution] = useState(account?.institution ?? "");
   const [accountType, setAccountType] = useState<AccountType>(account?.type ?? "bank");
@@ -336,6 +476,18 @@ function AddAccountDialog({
 
   const showsLastFour = accountType === "bank" || accountType === "savings";
 
+  useEffect(() => {
+    setAccountName(account?.name ?? "");
+    setInstitution(account?.institution ?? "");
+    setAccountType(account?.type ?? "bank");
+    setBalanceText(
+      account ? formatStoredBalance(Number(account.opening_balance)) : "",
+    );
+    setBalance(account ? Number(account.opening_balance) : null);
+    setLastFour(account?.last_four ?? null);
+    setError(null);
+  }, [account, mode, open]);
+
   const formatBalance = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 14);
     if (!digits) return { text: "", value: null };
@@ -350,6 +502,11 @@ function AddAccountDialog({
       }).format(value),
       value,
     };
+  };
+
+  function closeForm() {
+    if (saving) return;
+    onClose();
   }
 
   const handleSumbit = async (event: React.SubmitEvent<HTMLFormElement>) => {
@@ -370,7 +527,7 @@ function AddAccountDialog({
     setError(null);
 
     try {
-      if (account) {
+      if (account && editing) {
         await updateFinancialAccount({ id: account.id, ...accountInput });
       } else {
         await createFinancialAccount({
@@ -392,258 +549,234 @@ function AddAccountDialog({
     } finally {
       setSaving(false);
     }
-  }
-
-  useEffect(() => {
-    if (!open) return;
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, open]);
+  };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="fixed inset-0 z-60 flex items-end justify-center p-0 sm:items-center sm:p-6"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+    <GsapZoomModalShell
+      open={open}
+      onClose={closeForm}
+      origin={origin}
+      labelledBy={titleId}
+      showCloseButton={false}
+      panelClassName="relative h-dvh w-full sm:h-auto sm:max-w-2xl"
+    >
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-5 sm:rounded-t-3xl sm:px-7">
+        <div>
+          <h2 id={titleId} className="font-display text-xl font-bold">
+            {accountDialogCopy[mode].title}
+          </h2>
+          <p className="mt-1 text-sm text-subtle">
+            {accountDialogCopy[mode].subtitle}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={closeForm}
+          disabled={saving}
+          aria-label="Cerrar"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-subtle transition-colors hover:bg-overlay hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <button
-            type="button"
-            aria-label="Cerrar formulario"
-            onClick={onClose}
-            className="absolute inset-0 bg-background/75 backdrop-blur-sm"
-          />
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="add-account-title"
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            transition={{ duration: 0.3, ease: "easeOut" }}
-            className="relative max-h-full w-full overflow-y-auto sm:rounded-3xl border border-border bg-surface shadow-2xl sm:max-w-2xl"
-          >
-            <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border bg-surface px-5 py-5 sm:px-7">
-              <div>
-                <h2 id="add-account-title" className="font-display text-xl font-bold">
-                  {editing ? "Editar cuenta" : "Agregar cuenta"}
-                </h2>
-                <p className="mt-1 text-sm text-subtle">
-                  {editing
-                    ? "Actualiza los datos de esta cuenta."
-                    : "Registra dónde administras tu dinero."}
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <form onSubmit={handleSumbit} className="p-5 sm:p-7">
+        <div className="space-y-5">
+          <div>
+            <label htmlFor="account-name" className={labelClasses}>
+              Nombre de la cuenta
+            </label>
+            <input
+              id="account-name"
+              required
+              placeholder="Nombre de la cuenta"
+              maxLength={80}
+              className={inputClasses}
+              value={accountName}
+              onChange={(event) => setAccountName(event.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="account-institution" className={labelClasses}>
+                Banco / institución
+              </label>
+              <input
+                id="account-institution"
+                placeholder="Nombre del banco"
+                maxLength={80}
+                disabled={accountType === "cash"}
+                className={`${inputClasses} disabled:cursor-not-allowed disabled:opacity-60`}
+                value={accountType === "cash" ? "" : institution}
+                onChange={(event) => setInstitution(event.target.value)}
+              />
+            </div>
+            <div>
+              <label htmlFor="account-type" className={labelClasses}>
+                Tipo de cuenta
+              </label>
+              <Select
+                id="account-type"
+                label="Tipo de cuenta"
+                defaultValue={accountType}
+                disabled={editing}
+                onValueChange={(value) => {
+                  const nextType = value as AccountType;
+                  setAccountType(nextType);
+                  if (nextType === "cash") setInstitution("");
+                }}
+                options={Object.entries(accountTypeLabels).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+                icon={CreditCard}
+              />
+              {editing && (
+                <p className="mt-2 text-xs leading-relaxed text-subtle">
+                  El tipo de cuenta no se puede cambiar.
                 </p>
-              </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Cerrar"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-subtle transition-colors hover:bg-overlay hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="account-currency" className={labelClasses}>
+                Moneda
+              </label>
+              <Select
+                id="account-currency"
+                label="Moneda"
+                defaultValue={account?.currency ?? "MXN"}
+                disabled={editing}
+                options={[
+                  { value: "MXN", label: "MXN · Peso mexicano" },
+                ]}
+                icon={CircleDollarSign}
+              />
             </div>
 
-            <form
-              onSubmit={handleSumbit}
-              className="p-5 sm:p-7"
-            >
-              <div className="space-y-5">
-                <div>
-                  <label htmlFor="account-name" className={labelClasses}>
-                    Nombre de la cuenta
+            <AnimatePresence mode="wait" initial={false}>
+              {showsLastFour ? (
+                <motion.div
+                  key="last-four"
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                >
+                  <label htmlFor="account-last-four" className={labelClasses}>
+                    Últimos 4 dígitos{" "}
+                    <span className="normal-case text-faint">· opcional</span>
                   </label>
                   <input
-                    id="account-name"
-                    required
-                    placeholder="Nombre de la cuenta"
-                    maxLength={80}
+                    id="account-last-four"
+                    inputMode="numeric"
+                    maxLength={4}
+                    placeholder="0000"
                     className={inputClasses}
-                    value={accountName}
-                    onChange={(event) => setAccountName(event.target.value)}
+                    value={lastFour ?? ""}
+                    onChange={(event) => {
+                      const numericValue = event.target.value.replace(/[^0-9]/g, "");
+                      setLastFour(numericValue);
+                    }}
                   />
-                </div>
-
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="account-institution" className={labelClasses}>
-                      Banco / institución
-                    </label>
-                    <input
-                      id="account-institution"
-                      placeholder="Nombre del banco"
-                      maxLength={80}
-                      disabled={accountType === "cash"}
-                      className={`${inputClasses} disabled:cursor-not-allowed disabled:opacity-60`}
-                      value={accountType === "cash" ? "" : institution}
-                      onChange={(event) => setInstitution(event.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="account-type" className={labelClasses}>
-                      Tipo de cuenta
-                    </label>
-                    <Select
-                      id="account-type"
-                      label="Tipo de cuenta"
-                      defaultValue={accountType}
-                      disabled={editing}
-                      onValueChange={(value) => {
-                        const nextType = value as AccountType;
-                        setAccountType(nextType);
-                        if (nextType === "cash") setInstitution("");
-                      }}
-                      options={Object.entries(accountTypeLabels).map(([value, label]) => ({
-                        value,
-                        label,
-                      }))}
-                      icon={CreditCard}
-                    />
-                    {editing && (
-                      <p className="mt-2 text-xs leading-relaxed text-subtle">
-                        El tipo de cuenta no se puede cambiar.
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="account-currency" className={labelClasses}>
-                      Moneda
-                    </label>
-                    <Select
-                      id="account-currency"
-                      label="Moneda"
-                      defaultValue="MXN"
-                      disabled={editing}
-                      options={[
-                        { value: "MXN", label: "MXN · Peso mexicano" },
-                      ]}
-                      icon={CircleDollarSign}
-                    />
-                  </div>
-
-                  <AnimatePresence mode="wait" initial={false}>
-                    {showsLastFour ? (
-                      <motion.div
-                        key="last-four"
-                        initial={{ opacity: 0, y: 4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -4 }}
-                      >
-                        <label htmlFor="account-last-four" className={labelClasses}>
-                          Últimos 4 dígitos <span className="normal-case text-faint">· opcional</span>
-                        </label>
-                        <input
-                          id="account-last-four"
-                          inputMode="numeric"
-                          maxLength={4}
-                          placeholder="0000"
-                          className={inputClasses}
-                          value={lastFour ?? ""}
-                          onChange={(event) => {
-                            const numericValue = event.target.value.replace(/[^0-9]/g, '');
-                            setLastFour(numericValue);
-                          }}
-                        />
-                      </motion.div>
-                    ) : (
-                      <motion.div
-                        key="no-last-four"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        className="hidden sm:block"
-                      />
-                    )}
-                  </AnimatePresence>
-                </div>
-
-                <div className="grid gap-5 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="account-opening-balance" className={labelClasses}>
-                      Saldo al comenzar en Finnancer
-                    </label>
-                    <input
-                      id="account-opening-balance"
-                      required
-                      inputMode="decimal"
-                      placeholder="$0.00"
-                      className={inputClasses}
-                      value={balanceText}
-                      onChange={(event) => {
-                        const next = formatBalance(event.target.value);
-                        setBalanceText(next.text);
-                        setBalance(next.value);
-                      }}
-                    />
-                    <p className="mt-2 text-xs leading-relaxed text-subtle">
-                      Ingresa el saldo que tenía esta cuenta cuando comenzaste a registrarla en Finnancer.
-                    </p>
-                  </div>
-                  <div>
-                    <label htmlFor="account-balance-date" className={labelClasses}>
-                      Fecha del saldo
-                    </label>
-                    <DateInput
-                      id="account-balance-date"
-                      required
-                      openDown
-                      defaultValue={account?.opening_balance_date}
-                    />
-                    <p className="mt-2 text-xs leading-relaxed text-subtle">
-                      Finnancer comenzará a calcular los movimientos de esta cuenta a partir de esta fecha.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {error && (
-                <p role="alert" className="mt-5 text-sm text-red-400">{error}</p>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="no-last-four"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="hidden sm:block"
+                />
               )}
+            </AnimatePresence>
+          </div>
 
-              <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {saving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Guardando...
-                    </>
-                  ) : (
-                    <>
-                      {editing ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-                      {editing ? "Guardar cambios" : "Agregar cuenta"}
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <div>
+              <label htmlFor="account-opening-balance" className={labelClasses}>
+                Saldo al comenzar en Finnancer
+              </label>
+              <input
+                id="account-opening-balance"
+                required
+                inputMode="decimal"
+                placeholder="$0.00"
+                className={inputClasses}
+                value={balanceText}
+                onChange={(event) => {
+                  const next = formatBalance(event.target.value);
+                  setBalanceText(next.text);
+                  setBalance(next.value);
+                }}
+              />
+              <p className="mt-2 text-xs leading-relaxed text-subtle">
+                Ingresa el saldo que tenía esta cuenta cuando comenzaste a
+                registrarla en Finnancer.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="account-balance-date" className={labelClasses}>
+                Fecha del saldo
+              </label>
+              <DateInput
+                id="account-balance-date"
+                required
+                openDown
+                defaultValue={account?.opening_balance_date}
+              />
+              <p className="mt-2 text-xs leading-relaxed text-subtle">
+                Finnancer comenzará a calcular los movimientos de esta cuenta a
+                partir de esta fecha.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <p role="alert" className="mt-5 text-sm text-red-400">
+            {error}
+          </p>
+        )}
+
+        <div className="mt-7 flex flex-col-reverse gap-3 border-t border-border pt-5 sm:flex-row sm:justify-end">
+          <button
+            type="button"
+            onClick={closeForm}
+            disabled={saving}
+            className="rounded-full border border-border px-5 py-2.5 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="btn-glow inline-flex items-center justify-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Guardando...
+              </>
+            ) : (
+              <>
+                {editing ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                {editing ? "Guardar cambios" : "Agregar cuenta"}
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </GsapZoomModalShell>
   );
 }
 
 export function AccountsPage() {
-  const [showAddAccount, setShowAddAccount] = useState(false);
-  const [editingAccount, setEditingAccount] = useState<FinancialAccount | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountMode, setAccountMode] = useState<AccountDialogMode>("crear");
+  const [accountTarget, setAccountTarget] = useState<FinancialAccount | null>(null);
+  const [accountOrigin, setAccountOrigin] = useState<ModalOrigin | null>(null);
   const [viewingAccountId, setViewingAccountId] = useState<string | null>(null);
   const [formSession, setFormSession] = useState(0);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
@@ -667,12 +800,23 @@ export function AccountsPage() {
   const totalBalance = accounts.reduce((total, account) => {
     return total + (Number.isFinite(account.current_balance) ? account.current_balance : 0);
   }, 0);
-  const viewingAccount = accounts.find((account) => account.id === viewingAccountId) ?? null;
+  const viewingAccount =
+    accounts.find((account) => account.id === viewingAccountId) ?? null;
 
-  const openEditor = (account: FinancialAccount | null) => {
-    setShowAddAccount(account === null);
-    setEditingAccount(account);
+  const openAccountDialog = (
+    mode: AccountDialogMode,
+    account: FinancialAccount | null,
+    trigger?: HTMLElement | null,
+  ) => {
+    setAccountMode(mode);
+    setAccountTarget(account);
+    setAccountOrigin(trigger ? modalOriginFromElement(trigger) : null);
     setFormSession((session) => session + 1);
+    setAccountOpen(true);
+  };
+
+  const closeAccountDialog = () => {
+    setAccountOpen(false);
   };
 
   return (
@@ -689,7 +833,9 @@ export function AccountsPage() {
             <AccountDetail
               account={viewingAccount}
               onBack={() => setViewingAccountId(null)}
-              onEdit={() => openEditor(viewingAccount)}
+              onEdit={(trigger) =>
+                openAccountDialog("editar", viewingAccount, trigger)
+              }
             />
           </motion.div>
         ) : (
@@ -710,11 +856,7 @@ export function AccountsPage() {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setEditingAccount(null);
-                  setFormSession((session) => session + 1);
-                  setShowAddAccount(true);
-                }}
+                onClick={(event) => openAccountDialog("crear", null, event.currentTarget)}
                 className="btn-glow inline-flex items-center justify-center gap-2 self-start rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover sm:self-auto"
               >
                 <Plus className="h-4 w-4" />
@@ -824,7 +966,9 @@ export function AccountsPage() {
                     <AccountsTable
                       accounts={accounts}
                       onView={(account) => setViewingAccountId(account.id)}
-                      onEdit={(account) => openEditor(account)}
+                      onEdit={(account, trigger) =>
+                        openAccountDialog("editar", account, trigger)
+                      }
                     />
                   </motion.div>
                 ) : (
@@ -834,11 +978,11 @@ export function AccountsPage() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.2, ease: "easeOut" }}
                   >
-                    <EmptyAccounts onAdd={() => {
-                      setEditingAccount(null);
-                      setFormSession((session) => session + 1);
-                      setShowAddAccount(true);
-                    }} />
+                    <EmptyAccounts
+                      onAdd={(trigger) =>
+                        openAccountDialog("crear", null, trigger)
+                      }
+                    />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -849,13 +993,12 @@ export function AccountsPage() {
 
       <AddAccountDialog
         key={formSession}
-        open={showAddAccount || editingAccount !== null}
-        account={editingAccount}
+        open={accountOpen}
+        mode={accountMode}
+        account={accountTarget}
+        origin={accountOrigin}
         setAccounts={setAccounts}
-        onClose={() => {
-          setShowAddAccount(false);
-          setEditingAccount(null);
-        }}
+        onClose={closeAccountDialog}
       />
     </>
   );

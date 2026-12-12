@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Building2,
   CheckCircle2,
@@ -18,6 +18,10 @@ import {
   Users,
 } from "lucide-react";
 
+import {
+  modalOriginFromElement,
+  type ModalOrigin,
+} from "@/components/auth-modal-shell";
 import { ContactDetail } from "@/components/dashboard/contact-detail";
 import { RowActionsMenu } from "@/components/dashboard/row-actions-menu";
 import {
@@ -78,7 +82,7 @@ function initials(name: string) {
   return letters.toLocaleUpperCase("es") || "—";
 }
 
-function EmptyContacts({ onAdd }: { onAdd: () => void }) {
+function EmptyContacts({ onAdd }: { onAdd: (trigger: HTMLElement) => void }) {
   return (
     <div className="rounded-2xl border border-dashed border-border bg-overlay-soft px-6 py-16 text-center">
       <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
@@ -90,7 +94,7 @@ function EmptyContacts({ onAdd }: { onAdd: () => void }) {
       </p>
       <button
         type="button"
-        onClick={onAdd}
+        onClick={(event) => onAdd(event.currentTarget)}
         className="btn-glow mt-6 inline-flex items-center gap-2 rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover"
       >
         <Plus className="h-4 w-4" />
@@ -124,11 +128,15 @@ export function ContactsPage() {
   const [loadError, setLoadError] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [formSession, setFormSession] = useState(0);
+  const [formOrigin, setFormOrigin] = useState<ModalOrigin | null>(null);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
   const [viewingContactId, setViewingContactId] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
+  const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
 
   const closeForm = useCallback(() => setFormOpen(false), []);
 
@@ -160,14 +168,16 @@ export function ContactsPage() {
     };
   }, []);
 
-  function openForm() {
+  function openForm(trigger?: HTMLElement | null) {
     setEditingContact(null);
+    setFormOrigin(trigger ? modalOriginFromElement(trigger) : null);
     setFormSession((session) => session + 1);
     setFormOpen(true);
   }
 
-  function openEditor(contact: Contact) {
+  function openEditor(contact: Contact, trigger?: HTMLElement | null) {
     setEditingContact(contact);
+    setFormOrigin(trigger ? modalOriginFromElement(trigger) : null);
     setFormSession((session) => session + 1);
     setFormOpen(true);
   }
@@ -250,7 +260,30 @@ export function ContactsPage() {
     return matchesQuery && matchesKind && matchesStatus;
   });
 
+  const itemsPerPage = 5;
+  const totalPages = Math.ceil(visibleContacts.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedContacts = visibleContacts.slice(startIndex, endIndex);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [query, kind, status]);
+
+  useEffect(() => {
+    if (totalPages === 0) {
+      setCurrentPage(1);
+      return;
+    }
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
+
   const viewingContact = contacts.find((contact) => contact.id === viewingContactId) ?? null;
+
+  function openContactDetail(contactId: string) {
+    setViewingContactId(contactId);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 
   return (
     <>
@@ -266,7 +299,7 @@ export function ContactsPage() {
             <ContactDetail
               contact={viewingContact}
               onBack={() => setViewingContactId(null)}
-              onEdit={() => openEditor(viewingContact)}
+              onEdit={(trigger) => openEditor(viewingContact, trigger)}
             />
           </motion.div>
         ) : (
@@ -287,7 +320,7 @@ export function ContactsPage() {
         </div>
         <button
           type="button"
-          onClick={openForm}
+          onClick={(event) => openForm(event.currentTarget)}
           className="btn-glow inline-flex items-center justify-center gap-2 self-start rounded-full bg-button px-5 py-2.5 text-sm font-semibold text-button-foreground hover:bg-button-hover sm:self-auto"
         >
           <Plus className="h-4 w-4" />
@@ -419,7 +452,7 @@ export function ContactsPage() {
           </div>
 
           {visibleContacts.length === 0 ? (
-            <div className="border-t border-border px-6 py-14 text-center">
+            <div className="min-h-91 border-t border-border px-6 py-14 text-center">
               <p className="font-display text-base font-semibold">Ningún contacto coincide</p>
               <p className="mx-auto mt-1 max-w-md text-sm text-subtle">
                 Prueba con otro nombre, tipo o estado.
@@ -427,10 +460,10 @@ export function ContactsPage() {
             </div>
           ) : (
             <>
-              <div className="max-w-full overflow-x-auto">
+              <div className="min-h-91 max-w-full overflow-x-auto">
                 <table className="w-full min-w-0 text-left text-sm">
                   <thead>
-                    <tr className="border-t border-border text-xs font-medium uppercase tracking-wide text-faint">
+                    <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
                       <th className="px-5 py-3 font-medium">Contacto</th>
                       <th className="px-5 py-3 font-medium">Tipo</th>
                       <th className="px-5 py-3 font-medium">Correo</th>
@@ -440,46 +473,75 @@ export function ContactsPage() {
                       <th className="px-3 py-3 font-medium">Acciones</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
-                    {visibleContacts.map((contact, index) => (
-                      <tr key={contact.id} className="transition-colors hover:bg-overlay-soft">
+                  <motion.tbody
+                    key={currentPage}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={fade}
+                    className="divide-y divide-border"
+                  >
+                    {paginatedContacts.map((contact, index) => (
+                      <tr
+                        key={contact.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Ver contacto ${contact.name}`}
+                        onClick={() => openContactDetail(contact.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            openContactDetail(contact.id);
+                          }
+                        }}
+                        className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                      >
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-xs font-semibold text-primary">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-[11px] font-semibold text-primary">
                               {initials(contact.name)}
                             </span>
-                            <span className="whitespace-nowrap font-medium text-foreground">{contact.name}</span>
+                            <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                              {contact.name}
+                            </span>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
                           {contact.kind}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
                           {blank(contact.email)}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
                           {blank(contact.phone)}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
                           {blank(contact.rfc)}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5">
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
                           <StatusBadge status={contact.status} />
                         </td>
-                        <td className="px-3 py-3.5">
+                        <td
+                          className="px-3 py-3.5"
+                          onClick={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => event.stopPropagation()}
+                        >
                           <RowActionsMenu
                             buttonLabel={`Acciones de ${contact.name}`}
-                            opensUp={index > 0 || visibleContacts.length - 1 === index}
+                            opensUp={
+                              index > 0 || paginatedContacts.length - 1 === index
+                            }
                             actions={[
                               {
                                 label: "Ver contacto",
                                 icon: Eye,
-                                onSelect: () => {
-                                  setViewingContactId(contact.id);
-                                  window.scrollTo({ top: 0, behavior: "smooth" });
-                                },
+                                onSelect: () => openContactDetail(contact.id),
                               },
-                              { label: "Editar", icon: Pencil, onSelect: () => openEditor(contact) },
+                              {
+                                label: "Editar",
+                                icon: Pencil,
+                                onSelect: (trigger) => openEditor(contact, trigger),
+                              },
                               contact.status === "Activo"
                                 ? { label: "Inactivar", icon: UserMinus, danger: true }
                                 : { label: "Activar", icon: UserCheck },
@@ -488,31 +550,49 @@ export function ContactsPage() {
                         </td>
                       </tr>
                     ))}
-                  </tbody>
+                  </motion.tbody>
                 </table>
               </div>
 
               <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-muted-foreground">
-                  Mostrando {visibleContacts.length === 1 ? "1" : `1–${visibleContacts.length}`} de {visibleContacts.length} contactos
+                  Mostrando {visibleContacts.length > 0 ? startIndex + 1 : "0"}–
+                  {endIndex <= visibleContacts.length
+                    ? `${endIndex}`
+                    : `${visibleContacts.length}`}{" "}
+                  de {visibleContacts.length}{" "}
+                  {visibleContacts.length === 1 ? "contacto" : "contactos"}
                 </p>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    disabled
+                    disabled={currentPage === 1 || totalPages === 0}
+                    onClick={() => setCurrentPage((prev) => prev - 1)}
                     aria-label="Página anterior"
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-overlay-strong text-sm font-medium">
-                    1
-                  </span>
+                  {Array.from({ length: totalPages }, (_, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      onClick={() => setCurrentPage(index + 1)}
+                      className={`${
+                        currentPage === index + 1
+                          ? "border-muted bg-overlay-strong text-muted-foreground/80"
+                          : "border-border bg-white text-muted-foreground"
+                      } grid h-8 w-8 place-items-center rounded-lg border text-sm font-medium`}
+                    >
+                      {index + 1}
+                    </button>
+                  ))}
                   <button
                     type="button"
-                    disabled
+                    disabled={currentPage >= totalPages || totalPages === 0}
+                    onClick={() => setCurrentPage((prev) => prev + 1)}
                     aria-label="Página siguiente"
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -533,6 +613,7 @@ export function ContactsPage() {
         key={formSession}
         open={formOpen}
         contact={editingContact}
+        origin={formOrigin}
         onClose={closeForm}
         onCreate={registerContact}
         onUpdate={updateContactDraft}

@@ -167,7 +167,7 @@ function amountForAccount(row: TransactionView, accountId: string) {
 function RecentMovementsSkeleton() {
   return (
     <>
-      {Array.from({ length: 4 }, (_, index) => (
+      {Array.from({ length: 5 }, (_, index) => (
         <tr key={index}>
           <td className="px-5 py-3.5">
             <div className="flex items-center gap-3">
@@ -205,7 +205,7 @@ export function AccountDetail({
 }: {
   account: FinancialAccount;
   onBack: () => void;
-  onEdit: () => void;
+  onEdit: (trigger: HTMLElement) => void;
 }) {
   const reduceMotion = useReducedMotion();
   const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
@@ -325,7 +325,7 @@ export function AccountDetail({
         </div>
         <button
           type="button"
-          onClick={onEdit}
+          onClick={(event) => onEdit(event.currentTarget)}
           className="inline-flex items-center justify-center gap-2 self-start rounded-full border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:bg-overlay hover:text-foreground sm:self-auto"
         >
           <Pencil className="h-4 w-4" />
@@ -388,7 +388,7 @@ export function AccountDetail({
               {loading ? (
                 <span className="sr-only">Cargando movimientos recientes</span>
               ) : null}
-              <div className="max-w-full overflow-x-auto">
+              <div className="min-h-91 max-w-full overflow-x-auto">
                 <table className="w-full min-w-0 text-left text-sm">
                   <thead>
                     <tr className="border-b border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
@@ -400,7 +400,14 @@ export function AccountDetail({
                       <th className="px-5 py-3 font-medium">Fecha y hora</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <motion.tbody
+                    key={loading ? "loading" : currentPage}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={fade}
+                    className="divide-y divide-border"
+                  >
                     {loading ? (
                       <RecentMovementsSkeleton />
                     ) : (
@@ -449,7 +456,7 @@ export function AccountDetail({
                         );
                       })
                     )}
-                  </tbody>
+                  </motion.tbody>
                 </table>
               </div>
 

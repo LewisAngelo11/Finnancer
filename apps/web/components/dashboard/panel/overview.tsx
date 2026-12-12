@@ -1,8 +1,8 @@
-import { SlidersHorizontal } from "lucide-react";
 import type { User } from "@/lib/user";
 import { KpiCard } from "./components/kpi-card";
 import { CashFlowWidget } from "./components/cash-flow-widget";
 import { ExpensesByCategoryWidget } from "./components/expenses-by-category-widget";
+import { CustomizePanelButton } from "./customize-panel-button";
 import {
   DEFAULT_KPI_IDS,
   DEFAULT_WIDGET_IDS,
@@ -43,13 +43,7 @@ export function Overview({ user }: { user: User | null }) {
           </h1>
         </div>
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            className="flex items-center gap-2 rounded-full border border-border bg-overlay px-4 py-2 text-sm font-medium transition-colors hover:bg-overlay-strong hover:text-foreground"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-            Personalizar panel
-          </button>
+          <CustomizePanelButton />
         </div>
       </div>
 

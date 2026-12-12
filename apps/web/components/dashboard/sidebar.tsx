@@ -45,6 +45,9 @@ type NavItem = {
   children?: NavChild[];
 };
 
+const navPressClasses =
+  "transition-[color,background-color,transform] duration-200 ease-out active:scale-[0.985] active:bg-overlay-strong active:text-foreground";
+
 const navItems: NavItem[] = [
   { label: "Panel", icon: LayoutDashboard, href: "/app" },
   {
@@ -130,7 +133,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   type="button"
                   onClick={() => toggleGroup(item.label)}
                   aria-expanded={isOpen}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${navPressClasses} ${
                     hasActiveChild
                       ? "text-foreground"
                       : "text-subtle hover:bg-overlay hover:text-foreground"
@@ -163,7 +166,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                               key={child.label}
                               href={child.href}
                               onClick={onNavigate}
-                              className={`relative flex items-center gap-2.5 rounded-xl py-2 pr-3.5 text-sm transition-colors ${
+                              className={`relative flex items-center gap-2.5 rounded-xl py-2 pr-3.5 text-sm ${navPressClasses} ${
                                 isActive
                                   ? "bg-overlay-strong text-foreground"
                                   : "text-subtle hover:bg-overlay hover:text-foreground"
@@ -192,7 +195,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               key={item.label}
               href={item.href ?? "#"}
               onClick={onNavigate}
-              className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${navPressClasses} ${
                 isActive
                   ? "bg-overlay-strong text-foreground"
                   : "text-subtle hover:bg-overlay hover:text-foreground"
@@ -209,7 +212,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <a
           href="/app/ajustes"
           onClick={onNavigate}
-          className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+          className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${navPressClasses} ${
             pathname === "/app/ajustes"
               ? "bg-overlay-strong text-foreground"
               : "text-subtle hover:bg-overlay hover:text-foreground"

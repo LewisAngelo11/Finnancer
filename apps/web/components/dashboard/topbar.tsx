@@ -4,7 +4,7 @@ import { Bell, Menu, Sparkles } from "lucide-react";
 import { Logo } from "../logo";
 import { UserMenu } from "./user-menu";
 import { getCurrentFinancialSpace, type FinancialSpace } from "@/lib/services/financial-spaces";
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Skeleton } from "../ui/skeleton";
 import { AnimatePresence, motion } from "motion/react";
 
@@ -12,6 +12,8 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const [financialSpace, setFinancialSpace] = useState<FinancialSpace | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const getFinancialSpace = async () => {
@@ -34,6 +36,30 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
 
     getFinancialSpace();
   }, []);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        notificationsRef.current
+        && !notificationsRef.current.contains(event.target as Node)
+      ) {
+        setNotificationsOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setNotificationsOpen(false);
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [notificationsOpen]);
 
   const spaceLabel = error
     ? error
@@ -95,13 +121,54 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
             Plan personal
           </span>
 
-          <button
-            type="button"
-            aria-label="Notificaciones"
-            className="grid h-9 w-9 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <Bell className="h-4 w-4" />
-          </button>
+          <div ref={notificationsRef} className="relative">
+            <button
+              type="button"
+              aria-label="Notificaciones"
+              aria-expanded={notificationsOpen}
+              aria-haspopup="dialog"
+              onClick={() => setNotificationsOpen((open) => !open)}
+              className={`grid h-9 w-9 place-items-center rounded-full border transition-[color,background-color,border-color] ${
+                notificationsOpen
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "border-border text-muted-foreground hover:border-border hover:bg-overlay hover:text-foreground"
+              }`}
+            >
+              <Bell className="h-4 w-4" />
+            </button>
+
+            <AnimatePresence>
+              {notificationsOpen ? (
+                <motion.div
+                  role="dialog"
+                  aria-label="Notificaciones"
+                  initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -8, scale: 0.98 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  className="absolute right-0 top-12 z-50 w-72 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+                >
+                  <div className="border-b border-border px-4 py-3">
+                    <p className="text-sm font-semibold text-foreground">
+                      Notificaciones
+                    </p>
+                  </div>
+                  <div className="px-4 py-5 text-center">
+                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-primary/10 text-primary">
+                      <Bell className="h-4 w-4" />
+                    </span>
+                    <p className="mt-3 text-sm font-medium text-foreground">
+                      Pronto estarán disponibles
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-subtle">
+                      Las notificaciones se habilitarán en una próxima
+                      actualización.
+                    </p>
+                  </div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>
+          </div>
 
           <UserMenu />
         </div>

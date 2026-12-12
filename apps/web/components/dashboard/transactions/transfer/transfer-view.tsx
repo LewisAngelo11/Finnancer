@@ -324,9 +324,11 @@ export function TransferView({
     const [loadError, setLoadError] = useState("");
     const [listTab, setListTab] = useState<TransferListTab>("transacciones");
     const [search, setSearch] = useState("");
+    const [frequentSearch, setFrequentSearch] = useState("");
     const [fromAccountFilter, setFromAccountFilter] = useState("");
     const [toAccountFilter, setToAccountFilter] = useState("");
     const [currentPage, setCurrentPage] = useState(1);
+    const [frequentPage, setFrequentPage] = useState(1);
     const [registerFrequent, setRegisterFrequent] =
         useState<FrequentTransactionRecord | null>(null);
     const [registerOrigin, setRegisterOrigin] = useState<ModalOrigin | null>(null);
@@ -367,6 +369,31 @@ export function TransferView({
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
     const paginatedTransactions = visibleTransactions.slice(startIndex, endIndex);
+
+    const normalizeFrequentSearch = frequentSearch.trim().toLocaleLowerCase("es");
+    const visibleFrequents = frequentTransactions.filter((frequent) =>
+        normalizeFrequentSearch.length === 0
+        || frequent.name.toLocaleLowerCase("es").includes(normalizeFrequentSearch),
+    );
+    const frequentTotalPages = Math.ceil(visibleFrequents.length / itemsPerPage);
+    const frequentStartIndex = (frequentPage - 1) * itemsPerPage;
+    const frequentEndIndex = frequentStartIndex + itemsPerPage;
+    const paginatedFrequents = visibleFrequents.slice(
+        frequentStartIndex,
+        frequentEndIndex,
+    );
+
+    useEffect(() => {
+        setFrequentPage(1);
+    }, [frequentSearch]);
+
+    useEffect(() => {
+        if (frequentTotalPages === 0) {
+            setFrequentPage(1);
+            return;
+        }
+        if (frequentPage > frequentTotalPages) setFrequentPage(frequentTotalPages);
+    }, [frequentPage, frequentTotalPages]);
 
     useEffect(() => {
         let active = true;
@@ -570,9 +597,16 @@ export function TransferView({
                                     </span>
                                 ) : null}
                                 <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                                    <p className="text-sm text-muted-foreground">
-                                        Plantillas de transferencia para mover fondos más rápido.
-                                    </p>
+                                    <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
+                                        <Search className="h-4 w-4 text-faint" />
+                                        <input
+                                            placeholder="Buscar por nombre…"
+                                            disabled={loadingFrequents}
+                                            value={frequentSearch}
+                                            onChange={(e) => setFrequentSearch(e.target.value)}
+                                            className="w-full bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
+                                        />
+                                    </label>
                                     <button
                                         type="button"
                                         onClick={onNewFrequent}
@@ -584,7 +618,7 @@ export function TransferView({
                                     </button>
                                 </div>
 
-                                <div className="max-w-full overflow-x-auto">
+                                <div className="min-h-91 max-w-full overflow-x-auto">
                                     <table className="w-full min-w-0 text-left text-sm">
                                         <thead>
                                             <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
@@ -595,11 +629,18 @@ export function TransferView({
                                                 <th className="px-3 py-3 font-medium">Acciones</th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y divide-border">
+                                        <motion.tbody
+                                            key={loadingFrequents ? "loading" : frequentPage}
+                                            initial={{ opacity: 0 }}
+                                            animate={{ opacity: 1 }}
+                                            exit={{ opacity: 0 }}
+                                            transition={fade}
+                                            className="divide-y divide-border"
+                                        >
                                             {loadingFrequents ? (
                                                 <FrequentsTableSkeleton />
                                             ) : (
-                                                frequentTransactions.map((frequent, index) => (
+                                                paginatedFrequents.map((frequent, index) => (
                                                     <tr
                                                         key={frequent.id}
                                                         role="button"
@@ -663,7 +704,7 @@ export function TransferView({
                                                                 buttonLabel={`Acciones de ${frequent.name}`}
                                                                 opensUp={
                                                                     index > 0
-                                                                    || frequentTransactions.length
+                                                                    || paginatedFrequents.length
                                                                         - 1
                                                                         === index
                                                                 }
@@ -696,8 +737,71 @@ export function TransferView({
                                                     </tr>
                                                 ))
                                             )}
-                                        </tbody>
+                                        </motion.tbody>
                                     </table>
+                                </div>
+
+                                <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                                    {loadingFrequents ? (
+                                        <Skeleton width={148} height={12} radius={6} />
+                                    ) : (
+                                        <p className="text-xs text-muted-foreground">
+                                            Mostrando{" "}
+                                            {visibleFrequents.length > 0
+                                                ? frequentStartIndex + 1
+                                                : "0"}
+                                            –
+                                            {frequentEndIndex <= visibleFrequents.length
+                                                ? `${frequentEndIndex}`
+                                                : `${visibleFrequents.length}`}{" "}
+                                            de {visibleFrequents.length} frecuentes
+                                        </p>
+                                    )}
+                                    <div className="flex items-center gap-1">
+                                        <button
+                                            type="button"
+                                            disabled={frequentPage === 1 || loadingFrequents}
+                                            onClick={() =>
+                                                setFrequentPage((prev) => prev - 1)
+                                            }
+                                            aria-label="Página anterior"
+                                            className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            <ChevronLeft className="h-4 w-4" />
+                                        </button>
+                                        {Array.from(
+                                            { length: frequentTotalPages },
+                                            (_, index) => (
+                                                <button
+                                                    key={index}
+                                                    type="button"
+                                                    disabled={loadingFrequents}
+                                                    onClick={() => setFrequentPage(index + 1)}
+                                                    className={`${
+                                                        frequentPage === index + 1
+                                                            ? "border-muted bg-overlay-strong text-muted-foreground/80"
+                                                            : "border-border bg-white text-muted-foreground"
+                                                    } grid h-8 w-8 place-items-center rounded-lg border text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50`}
+                                                >
+                                                    {index + 1}
+                                                </button>
+                                            ),
+                                        )}
+                                        <button
+                                            type="button"
+                                            disabled={
+                                                frequentPage >= frequentTotalPages
+                                                || loadingFrequents
+                                            }
+                                            onClick={() =>
+                                                setFrequentPage((prev) => prev + 1)
+                                            }
+                                            aria-label="Página siguiente"
+                                            className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
+                                        >
+                                            <ChevronRight className="h-4 w-4" />
+                                        </button>
+                                    </div>
                                 </div>
                             </>
                         )}
@@ -758,7 +862,7 @@ export function TransferView({
                     </div>
                 </div>
 
-                <div className="max-w-full overflow-x-auto">
+                <div className="min-h-91 max-w-full overflow-x-auto">
                     <table className="w-full min-w-180 text-left text-sm">
                         <thead>
                             <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
@@ -770,7 +874,14 @@ export function TransferView({
                                 <th className="w-12 px-3 py-3">Acciones</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-border">
+                        <motion.tbody
+                            key={loadingTransactions ? "loading" : currentPage}
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            exit={{ opacity: 0 }}
+                            transition={fade}
+                            className="divide-y divide-border"
+                        >
                             {loadingTransactions ? (
                                 <TransfersTableSkeleton />
                             ) : (
@@ -829,7 +940,7 @@ export function TransferView({
                                 </tr>
                                 ))
                             )}
-                        </tbody>
+                        </motion.tbody>
                     </table>
                 </div>
 

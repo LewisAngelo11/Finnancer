@@ -26,6 +26,15 @@ export async function POST(request: NextRequest) {
     password,
   });
 
+  if (error?.status === 429 || error?.code === "over_request_rate_limit") {
+    return Response.json(
+      {
+        error: "Demasiados intentos de inicio de sesión. Espera un momento y vuelve a intentarlo.",
+      },
+      { status: 429 },
+    );
+  }
+
   if (error) {
     return Response.json(
       { error: "Correo o contraseña incorrectos." },

@@ -21,7 +21,7 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { RowActionsMenu } from "../../row-actions-menu";
-import { defaultPageSize, TablePagination, usePagination } from "../../table-pagination";
+import { TablePagination, usePagination } from "../../table-pagination";
 
 import { Select } from "../../../ui/select";
 import { Skeleton } from "../../../ui/skeleton";
@@ -38,8 +38,9 @@ import {
     type ModalOrigin,
 } from "../../../auth-modal-shell";
 import { RegisterFrequentTransactionModal } from "../register-frequent-transaction-modal";
+import { FrequentsTableSkeleton, TransactionsTableSkeleton } from "../transactions-table-skeleton";
 
-const stats = [
+const statLabels = [
     {
         label: "Capital transferido",
         value: "",
@@ -71,15 +72,6 @@ const ESTADO_LABEL: Record<TransactionRecord["status"], string> = {
     cancelled: "Cancelada",
 };
 
-const CUENTAS = [
-    "Banco principal",
-    "Cuenta operativa",
-    "Caja chica",
-    "Tarjeta empresarial",
-    "Cuenta de impuestos",
-    "Cuenta de nómina",
-];
-
 function obtenerMontosTotales(tipoCuenta: string, transferenciasArray: TransactionRecord[]) {
     return transferenciasArray.reduce<Record<string, number>>(
         (acc, element) => {
@@ -106,7 +98,7 @@ function EstadoBadge({ estado }: { estado: TransactionRecord["status"] }) {
     const Icon = completado ? CheckCircle2 : Clock;
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium ${
                 completado
                     ? "bg-primary/10 text-primary ring-1 ring-primary/25"
                     : "bg-overlay-strong text-muted-foreground"
@@ -126,9 +118,12 @@ function CuentaCell({
     variant: "origen" | "destino";
 }) {
     return (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap text-[11px] text-muted-foreground">
+        <span className="min-w-0 wrap-break-word text-[11px] text-muted-foreground lg:inline-flex lg:items-center lg:gap-2 lg:whitespace-nowrap">
+            <span className="mb-1 block text-xs text-faint lg:hidden">
+                {variant === "origen" ? "Cuenta de origen" : "Cuenta de destino"}
+            </span>
             <span
-                className={`h-2 w-2 shrink-0 rounded-full ${
+                className={`hidden h-2 w-2 shrink-0 rounded-full lg:block ${
                     variant === "origen"
                         ? "border border-muted-foreground/70"
                         : "bg-primary"
@@ -237,69 +232,6 @@ function EmptyScheduledTransfers() {
                 o las registre según tu plan.
             </p>
         </div>
-    );
-}
-
-function TransfersTableSkeleton() {
-    return (
-        <>
-            {Array.from({ length: defaultPageSize }, (_, index) => (
-                <tr key={index}>
-                    <td className="px-5 py-3.5">
-                        <Skeleton width={132} height={14} />
-                    </td>
-                    <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                            <Skeleton width={36} height={36} radius={12} />
-                            <Skeleton width={160} height={14} />
-                        </div>
-                    </td>
-                    <td className="px-5 py-3.5">
-                        <Skeleton width={220} height={14} />
-                    </td>
-                    <td className="px-5 py-3.5">
-                        <Skeleton width={96} height={24} radius={999} />
-                    </td>
-                    <td className="px-5 py-3.5">
-                        <div className="flex justify-end">
-                            <Skeleton width={72} height={14} />
-                        </div>
-                    </td>
-                    <td className="px-3 py-3.5">
-                        <Skeleton width={32} height={32} radius={8} />
-                    </td>
-                </tr>
-            ))}
-        </>
-    );
-}
-
-function FrequentsTableSkeleton() {
-    return (
-        <>
-            {Array.from({ length: defaultPageSize }, (_, index) => (
-                <tr key={index}>
-                    <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                            <Skeleton width={36} height={36} radius={12} />
-                            <Skeleton width={148} height={14} />
-                        </div>
-                    </td>
-                    <td className="px-5 py-3.5">
-                        <Skeleton width={132} height={14} />
-                    </td>
-                    <td className="px-5 py-3.5">
-                        <Skeleton width={160} height={14} />
-                    </td>
-                    <td className="px-5 py-3.5">
-                        <Skeleton width={84} height={24} radius={999} />
-                    </td>
-                    <td className="px-3 py-3.5">
-                        <Skeleton width={32} height={32} radius={8} />
-                    </td>
-                </tr>
-            ))}
-        </>
     );
 }
 
@@ -428,6 +360,7 @@ export function TransferView({
     const totalMovilizado = transactions.reduce((acc, transfer) => acc + transfer.amount, 0);
     const totalTransferenciasCompletadas = transactions.filter((transfer) => transfer.status === "completed").length
 
+    const stats = statLabels.map((stat) => ({ ...stat }));
     stats[0].value = `$${totalMovilizado.toLocaleString("es-MX")}`;
     stats[0].note = `${totalTransferenciasCompletadas === 1 
         ? `${totalTransferenciasCompletadas} transferencia realizada`
@@ -603,16 +536,16 @@ export function TransferView({
                                     </button>
                                 </div>
 
-                                <div className="h-92 max-w-full overflow-x-auto">
+                                <div className="max-w-full lg:h-92 lg:overflow-x-auto">
                                     <motion.div
                                         key={loadingFrequents ? "loading" : frequentPagination.page}
                                         initial={{ opacity: 0 }}
                                         animate={{ opacity: 1 }}
                                         transition={fade}
-                                        className="w-fit min-w-full"
+                                        className="w-full lg:w-fit lg:min-w-full"
                                     >
-                                        <table className="w-full min-w-0 text-left text-sm">
-                                            <thead className="whitespace-nowrap">
+                                        <table className="block w-full text-left text-sm lg:table">
+                                            <thead className="hidden whitespace-nowrap lg:table-header-group">
                                                 <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
                                                     <th className="px-5 py-3 font-medium">Nombre</th>
                                                     <th className="px-5 py-3 font-medium">Concepto</th>
@@ -621,9 +554,9 @@ export function TransferView({
                                                     <th className="px-3 py-3 font-medium">Acciones</th>
                                                 </tr>
                                             </thead>
-                                            <tbody className="divide-y divide-border">
+                                            <tbody className="block divide-y divide-border border-t border-border lg:table-row-group">
                                                 {loadingFrequents ? (
-                                                    <FrequentsTableSkeleton />
+                                                    <FrequentsTableSkeleton transfer />
                                                 ) : (
                                                     paginatedFrequents.map((frequent, index) => (
                                                         <tr
@@ -649,35 +582,45 @@ export function TransferView({
                                                                     );
                                                                 }
                                                             }}
-                                                            className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                                                            className="relative grid cursor-pointer grid-cols-2 gap-x-3 gap-y-2 p-3 transition-colors hover:bg-overlay-soft lg:table-row lg:p-0"
                                                         >
-                                                            <td className="px-5 py-3.5">
+                                                            <td className="col-span-2 min-w-0 pr-10 lg:px-5 lg:py-3.5">
                                                                 <div className="flex items-center gap-3">
                                                                     <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                                                                         <Bookmark className="h-4 w-4" />
                                                                     </span>
-                                                                    <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                                                                    <span className="min-w-0 wrap-break-word text-xs font-medium text-foreground lg:whitespace-nowrap">
                                                                         {frequent.name}
                                                                     </span>
                                                                 </div>
                                                             </td>
-                                                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                                                            <td className="col-span-2 min-w-0 wrap-break-word text-[11px] text-muted-foreground lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                                                                <span className="mb-1 block text-xs text-faint lg:hidden">Concepto</span>
                                                                 {frequent.concept}
                                                             </td>
-                                                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                                                                {frequent.from_account?.name
-                                                                    ?? "Sin origen"}
-                                                                {" → "}
-                                                                {frequent.to_account?.name
-                                                                    ?? "Sin destino"}
+                                                            <td className="col-span-2 min-w-0 lg:px-5 lg:py-3.5">
+                                                                <div className="grid grid-cols-2 gap-x-3 lg:inline-flex lg:items-center lg:gap-2">
+                                                                    <CuentaCell
+                                                                        nombre={frequent.from_account?.name ?? "Sin origen"}
+                                                                        variant="origen"
+                                                                    />
+                                                                    <ArrowRight
+                                                                        className="hidden h-3.5 w-3.5 shrink-0 text-faint lg:block"
+                                                                        aria-hidden
+                                                                    />
+                                                                    <CuentaCell
+                                                                        nombre={frequent.to_account?.name ?? "Sin destino"}
+                                                                        variant="destino"
+                                                                    />
+                                                                </div>
                                                             </td>
-                                                            <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                                                            <td className="col-span-2 text-xs lg:whitespace-nowrap lg:px-5 lg:py-3.5 lg:text-[10px]">
                                                                 <EstadoBadge
                                                                     estado={frequent.default_status}
                                                                 />
                                                             </td>
                                                             <td
-                                                                className="px-3 py-3.5"
+                                                                className="absolute right-4 top-4 lg:static lg:px-3 lg:py-3.5"
                                                                 onClick={(event) =>
                                                                     event.stopPropagation()
                                                                 }
@@ -768,17 +711,17 @@ export function TransferView({
                         <span className="sr-only">Cargando transferencias</span>
                     ) : null}
                 <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
+                    <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
                         <Search className="h-4 w-4 text-faint" />
                         <input
                             placeholder="Buscar por concepto…"
                             disabled={loadingTransactions}
                             value={search}
                             onChange={(e) => changeFilter(setSearch, e.target.value)}
-                            className="w-full bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
+                            className="w-full min-w-0 bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
                         />
                     </label>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="grid gap-3 sm:grid-cols-2">
                         <FilterSelect
                             placeholder="Cuenta de origen"
                             options={cuentas.map(accountOption)}
@@ -786,7 +729,7 @@ export function TransferView({
                             onValueChange={(value) => changeFilter(setFromAccountFilter, value)}
                         />
                         <FilterSelect
-                            placeholder="Cuenta destino"
+                            placeholder="Cuenta de destino"
                             options={cuentas.map(accountOption)}
                             value={toAccountFilter}
                             onValueChange={(value) => changeFilter(setToAccountFilter, value)}
@@ -794,16 +737,16 @@ export function TransferView({
                     </div>
                 </div>
 
-                <div className="h-92 max-w-full overflow-x-auto">
+                <div className="max-w-full lg:h-92 lg:overflow-x-auto">
                     <motion.div
                         key={loadingTransactions ? "loading" : pagination.page}
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         transition={fade}
-                        className="w-fit min-w-full"
+                        className="w-full lg:w-fit lg:min-w-full"
                     >
-                        <table className="w-full min-w-180 text-left text-sm">
-                            <thead className="whitespace-nowrap">
+                        <table className="block w-full text-left text-sm lg:table lg:min-w-180">
+                            <thead className="hidden whitespace-nowrap lg:table-header-group">
                                 <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
                                     <th className="px-5 py-3 font-medium">Concepto</th>
                                     <th className="px-5 py-3 font-medium">Movimiento</th>
@@ -813,33 +756,33 @@ export function TransferView({
                                     <th className="w-12 px-3 py-3">Acciones</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-border">
+                            <tbody className="block divide-y divide-border border-t border-border lg:table-row-group">
                                 {loadingTransactions ? (
-                                    <TransfersTableSkeleton />
+                                    <TransactionsTableSkeleton transfer />
                                 ) : (
                                     paginatedTransactions.map((transaction, index) => (
                                     <tr
                                         key={transaction.id}
-                                        className="transition-colors hover:bg-overlay-soft"
+                                        className="relative grid grid-cols-2 gap-x-3 gap-y-2 p-3 transition-colors hover:bg-overlay-soft lg:table-row lg:p-0"
                                     >
-                                        <td className="px-5 py-3.5">
+                                        <td className="col-span-2 min-w-0 pr-10 lg:px-5 lg:py-3.5">
                                             <div className="flex items-center gap-3">
                                                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                                                     <ArrowRightLeft className="h-4 w-4" />
                                                 </span>
-                                                <span className="whitespace-nowrap font-medium text-foreground text-[12px]">
+                                                <span className="min-w-0 wrap-break-word text-xs font-medium text-foreground lg:whitespace-nowrap">
                                                     {transaction.concept}
                                                 </span>
                                             </div>
                                         </td>
-                                        <td className="px-5 py-3.5">
-                                            <div className="inline-flex min-w-0 items-center gap-2">
+                                        <td className="col-span-2 min-w-0 lg:px-5 lg:py-3.5">
+                                            <div className="grid grid-cols-2 gap-x-3 lg:inline-flex lg:items-center lg:gap-2">
                                                 <CuentaCell
                                                     nombre={transaction.from_account?.name ?? "Sin cuenta"}
                                                     variant="origen"
                                                 />
                                                 <ArrowRight
-                                                    className="h-3.5 w-3.5 shrink-0 text-faint"
+                                                    className="hidden h-3.5 w-3.5 shrink-0 text-faint lg:block"
                                                     aria-hidden
                                                 />
                                                 <CuentaCell
@@ -848,17 +791,17 @@ export function TransferView({
                                                 />
                                             </div>
                                         </td>
-                                        <td className="whitespace-nowrap px-5 py-3.5">
+                                        <td className="self-center text-xs lg:px-5 lg:py-3.5 lg:text-[10px]">
                                             <EstadoBadge estado={transaction.status} />
                                         </td>
-                                        <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold tabular-nums">
+                                        <td className="whitespace-nowrap text-right font-semibold text-primary tabular-nums lg:px-5 lg:py-3.5 lg:text-foreground">
                                             ${transaction.amount.toLocaleString("es-MX")}
-                                            <p className="text-[10px]">MXN</p>
+                                            <p className="text-[10px] text-muted-foreground lg:text-foreground">MXN</p>
                                         </td>
-                                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                                        <td className="col-span-2 whitespace-nowrap text-[11px] text-muted-foreground lg:px-5 lg:py-3.5">
                                             {formatDateTime(transaction.occurred_at)}
                                         </td>
-                                        <td className="px-3 py-3.5">
+                                        <td className="absolute right-4 top-4 lg:static lg:px-3 lg:py-3.5">
                                             <RowActionsMenu
                                                 buttonLabel={`Acciones de ${transaction.concept}`}
                                                 opensUp={index > 0 || paginatedTransactions.length - 1 === index}
@@ -895,6 +838,9 @@ export function TransferView({
                     onSuccess={onSuccess}
                 />
             </div>
+            {loadError ? (
+                <p role="alert" className="mt-4 text-sm text-red-400">{loadError}</p>
+            ) : null}
         </>
     );
 }

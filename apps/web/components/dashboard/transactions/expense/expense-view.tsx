@@ -20,7 +20,7 @@ import { Select } from "../../../ui/select";
 import { Skeleton } from "../../../ui/skeleton";
 import { useEffect, useState } from "react";
 import { RowActionsMenu } from "../../row-actions-menu";
-import { defaultPageSize, TablePagination, usePagination } from "../../table-pagination";
+import { TablePagination, usePagination } from "../../table-pagination";
 import { ApiError } from "@/lib/services/api";
 import { categoryOption, listCategories, type CategoryRecord } from "@/lib/services/categories";
 import { listTransactions, transactionOf, type TransactionRecord } from "@/lib/services/transactions";
@@ -35,6 +35,7 @@ import {
   type ModalOrigin,
 } from "../../../auth-modal-shell";
 import { RegisterFrequentTransactionModal } from "../register-frequent-transaction-modal";
+import { FrequentsTableSkeleton, TransactionsTableSkeleton } from "../transactions-table-skeleton";
 
 const statLabels = [
   {
@@ -163,72 +164,6 @@ function EmptyScheduledExpenses() {
         registre según tu plan.
       </p>
     </div>
-  );
-}
-
-function ExpensesTableSkeleton() {
-  return (
-    <>
-      {Array.from({ length: defaultPageSize }, (_, index) => (
-        <tr key={index}>
-          <td className="px-5 py-3.5">
-            <div className="flex items-center gap-3">
-              <Skeleton width={36} height={36} radius={12} />
-              <Skeleton width={148} height={14} />
-            </div>
-          </td>
-          <td className="px-5 py-3.5">
-            <Skeleton width={96} height={14} />
-          </td>
-          <td className="px-5 py-3.5">
-            <Skeleton width={112} height={14} />
-          </td>
-          <td className="px-5 py-3.5">
-            <Skeleton width={84} height={24} radius={999} />
-          </td>
-          <td className="px-5 py-3.5">
-            <div className="flex justify-end">
-              <Skeleton width={72} height={14} />
-            </div>
-          </td>
-          <td className="px-5 py-3.5">
-            <Skeleton width={132} height={14} />
-          </td>
-          <td className="px-3 py-3.5">
-            <Skeleton width={32} height={32} radius={8} />
-          </td>
-        </tr>
-      ))}
-    </>
-  );
-}
-
-function FrequentsTableSkeleton() {
-  return (
-    <>
-      {Array.from({ length: defaultPageSize }, (_, index) => (
-        <tr key={index}>
-          <td className="px-5 py-3.5">
-            <div className="flex items-center gap-3">
-              <Skeleton width={36} height={36} radius={12} />
-              <Skeleton width={148} height={14} />
-            </div>
-          </td>
-          <td className="px-5 py-3.5">
-            <Skeleton width={132} height={14} />
-          </td>
-          <td className="px-5 py-3.5">
-            <Skeleton width={112} height={14} />
-          </td>
-          <td className="px-5 py-3.5">
-            <Skeleton width={84} height={24} radius={999} />
-          </td>
-          <td className="px-3 py-3.5">
-            <Skeleton width={32} height={32} radius={8} />
-          </td>
-        </tr>
-      ))}
-    </>
   );
 }
 
@@ -572,16 +507,16 @@ export function ExpenseView({
                   </button>
                 </div>
 
-                <div className="h-92 max-w-full overflow-x-auto">
+                <div className="max-w-full lg:h-92 lg:overflow-x-auto">
                   <motion.div
                     key={loadingFrequents ? "loading" : frequentPagination.page}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={fade}
-                    className="w-fit min-w-full"
+                    className="w-full lg:w-fit lg:min-w-full"
                   >
-                    <table className="w-full min-w-0 text-left text-sm">
-                      <thead className="whitespace-nowrap">
+                    <table className="block w-full text-left text-sm lg:table">
+                      <thead className="hidden whitespace-nowrap lg:table-header-group">
                         <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
                           <th className="px-5 py-3 font-medium">Nombre</th>
                           <th className="px-5 py-3 font-medium">Concepto</th>
@@ -590,7 +525,7 @@ export function ExpenseView({
                           <th className="px-3 py-3 font-medium">Acciones</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border">
+                      <tbody className="block divide-y divide-border border-t border-border lg:table-row-group">
                         {loadingFrequents ? (
                           <FrequentsTableSkeleton />
                         ) : (
@@ -612,35 +547,37 @@ export function ExpenseView({
                                   );
                                 }
                               }}
-                              className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                              className="relative grid cursor-pointer grid-cols-2 gap-x-3 gap-y-2 p-3 transition-colors hover:bg-overlay-soft lg:table-row lg:p-0"
                             >
-                              <td className="px-5 py-3.5">
+                              <td className="col-span-2 min-w-0 pr-10 lg:px-5 lg:py-3.5">
                                 <div className="flex items-center gap-3">
                                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                                     <Bookmark className="h-4 w-4" />
                                   </span>
-                                  <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                                  <span className="min-w-0 wrap-break-word text-xs font-medium text-foreground lg:whitespace-nowrap">
                                     {frequent.name}
                                   </span>
                                 </div>
                               </td>
-                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                              <td className="min-w-0 wrap-break-word text-[11px] text-muted-foreground lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                                <span className="mb-1 block text-xs text-faint lg:hidden">Concepto</span>
                                 {frequent.concept}
                               </td>
                               <td
-                                className={`whitespace-nowrap px-5 py-3.5 text-[11px] ${
+                                className={`min-w-0 wrap-break-word text-[11px] lg:whitespace-nowrap lg:px-5 lg:py-3.5 ${
                                   frequent.from_account?.name
                                     ? "text-muted-foreground"
                                     : "text-subtle/60"
                                 }`}
                               >
+                                <span className="mb-1 block text-xs text-faint lg:hidden">Cuenta</span>
                                 {frequent.from_account?.name ?? "Sin cuenta asignada"}
                               </td>
-                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                              <td className="col-span-2 text-[11px] lg:whitespace-nowrap lg:px-5 lg:py-3.5">
                                 <EstadoBadge estado={frequent.default_status} />
                               </td>
                               <td
-                                className="px-3 py-3.5"
+                                className="absolute right-4 top-4 lg:static lg:px-3 lg:py-3.5"
                                 onClick={(event) => event.stopPropagation()}
                                 onKeyDown={(event) => event.stopPropagation()}
                               >
@@ -719,17 +656,17 @@ export function ExpenseView({
             <span className="sr-only">Cargando gastos</span>
           ) : null}
         <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
+          <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
             <Search className="h-4 w-4 text-faint" />
             <input
               placeholder="Buscar por concepto…"
               disabled={loadingTransactions}
               value={search}
               onChange={(e) => changeFilter(setSearch, e.target.value)}
-              className="w-full bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
+              className="w-full min-w-0 bg-transparent outline-none placeholder:text-faint disabled:cursor-not-allowed"
             />
           </label>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <FilterSelect
               placeholder="Todas las categorías"
               value={categoryFilter}
@@ -745,16 +682,16 @@ export function ExpenseView({
           </div>
         </div>
 
-        <div className="h-92 max-w-full overflow-x-auto">
+        <div className="max-w-full lg:h-92 lg:overflow-x-auto">
           <motion.div
             key={loadingTransactions ? "loading" : pagination.page}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={fade}
-            className="w-fit min-w-full"
+            className="w-full lg:w-fit lg:min-w-full"
           >
-            <table className="w-full min-w-0 text-left text-sm">
-              <thead className="whitespace-nowrap">
+            <table className="block w-full text-left text-sm lg:table">
+              <thead className="hidden lg:table-header-group whitespace-nowrap">
                 <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
                   <th className="px-5 py-3 font-medium">Concepto</th>
                   <th className="px-5 py-3 font-medium">Categoría</th>
@@ -765,42 +702,48 @@ export function ExpenseView({
                   <th className="px-3 py-3 font-medium">Acciones</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="block divide-y divide-border border-t lg:table-row-group border-border">
                 {loadingTransactions ? (
-                  <ExpensesTableSkeleton />
+                  <TransactionsTableSkeleton />
                 ) : (
                   paginatedTransactions.map((transaction, index) => (
                   <tr
                     key={transaction.id}
-                    className="transition-colors hover:bg-overlay-soft"
+                    className="relative grid grid-cols-2 gap-x-3 gap-y-2 p-3 transition-colors hover:bg-overlay-soft lg:table-row lg:p-0"
                   >
-                    <td className="px-5 py-3.5">
+                    <td className="col-span-2 min-w-0 pr-10 lg:px-5 lg:py-3.5">
                       <div className="flex items-center gap-3">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                           <ArrowDownRight className="h-4 w-4" />
                         </span>
-                        <span className="whitespace-nowrap font-medium text-[12px] text-foreground">
+                        <span className="min-w-0 wrap-break-word text-xs font-medium text-foreground lg:whitespace-nowrap">
                           {transaction.concept}
                         </span>
                       </div>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                    <td className="min-w-0 wrap-break-word text-[11px] text-muted-foreground lg:px-5 lg:py-3.5">
+                      <span className="mb-1 block text-xs text-faint lg:hidden">
+                        Categoría
+                      </span>
                       {transaction.category?.name}
                     </td>
-                    <td className={`whitespace-nowrap px-5 py-3.5 text-[11px] ${transaction.from_account?.name ? "text-muted-foreground" : "text-subtle/60" }`}>
+                    <td className={`min-w-0 wrap-break-word text-[11px] lg:px-5 lg:py-3.5  ${transaction.from_account?.name ? "text-muted-foreground" : "text-subtle/60" }`}>
+                      <span className="mb-1 block text-xs text-faint lg:hidden">
+                        Cuenta
+                      </span>
                       {!transaction.from_account?.name ? "Sin cuenta asignada" : transaction.from_account?.name}
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                    <td className="self-center text-[11px] lg:px-5 lg:py-3.5">
                       <EstadoBadge estado={transaction.status} />
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-right font-semibold text-foreground">
+                    <td className="whitespace-nowrap lg:px-5 lg:py-3.5 text-right font-semibold text-primary">
                       ${transaction.amount.toLocaleString("es-MX")}
                       <p className="text-[10px] text-muted-foreground">MXN</p>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                    <td className="col-span-2 whitespace-nowrap lg:px-5 lg:py-3.5 text-[11px] text-muted-foreground">
                       {formatDateTime(transaction.occurred_at)}
                     </td>
-                    <td className="px-3 py-3.5">
+                    <td className="absolute right-4 top-4 lg:static lg:px-3 lg:py-3.5">
                       <RowActionsMenu
                         buttonLabel={`Acciones de ${transaction.concept}`}
                         opensUp={index > 0 || paginatedTransactions.length - 1 === index}

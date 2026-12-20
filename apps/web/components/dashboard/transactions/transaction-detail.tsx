@@ -141,7 +141,7 @@ function StatusBadge({ status }: { status: TransactionStatus }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
+      className={`w-fit inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
         final
           ? "bg-primary/10 text-primary ring-1 ring-primary/25"
           : "bg-overlay-strong text-muted-foreground"

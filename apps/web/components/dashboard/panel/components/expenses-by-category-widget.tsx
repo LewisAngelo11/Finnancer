@@ -55,8 +55,8 @@ export function ExpensesByCategoryWidget({ data }: ExpensesByCategoryWidgetProps
                 data={data.slices}
                 dataKey="amount"
                 nameKey="name"
-                innerRadius="68%"
-                outerRadius="92%"
+                innerRadius="70%"
+                outerRadius="90%"
                 paddingAngle={2}
                 stroke="none"
                 shape={CategorySlice}

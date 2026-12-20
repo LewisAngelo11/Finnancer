@@ -93,7 +93,6 @@ export function BalanceEvolutionChart({ accountId, openingBalance, openingBalanc
     accountTransactions,
   });
 
-
   return (
     <section className="flex h-full flex-col rounded-2xl border border-border bg-surface p-3 sm:p-6">
       <div className="flex items-center justify-between gap-3">
@@ -119,17 +118,19 @@ export function BalanceEvolutionChart({ accountId, openingBalance, openingBalanc
               tick={axisTick}
               tickLine={false}
               axisLine={false}
-              interval={1}
+              interval="preserveStartEnd"
+              minTickGap={16}
               dy={8}
             />
             <YAxis
-              domain={[0, 3000]}
-              ticks={[0, 1000, 2000, 3000]}
+              domain={["auto", "auto"]}
+              tickCount={4}
+              allowDecimals={false}
               tick={axisTick}
               tickLine={false}
               axisLine={false}
               tickFormatter={formatAxisAmount}
-              width={64}
+              width="auto"
             />
             <Tooltip
               cursor={{ stroke: "var(--border)" }}

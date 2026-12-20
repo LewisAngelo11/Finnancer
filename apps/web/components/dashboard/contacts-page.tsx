@@ -4,11 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Building2,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Eye,
-  MinusCircle,
   Pencil,
   Plus,
   Search,
@@ -23,7 +19,9 @@ import {
   type ModalOrigin,
 } from "@/components/auth-modal-shell";
 import { ContactDetail } from "@/components/dashboard/contact-detail";
+import { StatusBadge } from "./status-badge";
 import { RowActionsMenu } from "@/components/dashboard/row-actions-menu";
+import { TablePagination, usePagination } from "@/components/dashboard/table-pagination";
 import {
   ContactFormDialog,
   type ContactDraft,
@@ -104,24 +102,6 @@ function EmptyContacts({ onAdd }: { onAdd: (trigger: HTMLElement) => void }) {
   );
 }
 
-function StatusBadge({ status }: { status: ContactStatus }) {
-  const active = status === "Activo";
-  const Icon = active ? CheckCircle2 : MinusCircle;
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${
-        active
-          ? "bg-primary/10 text-primary ring-1 ring-primary/25"
-          : "bg-overlay-strong text-muted-foreground"
-      }`}
-    >
-      <Icon className="h-3 w-3" />
-      {status}
-    </span>
-  );
-}
-
 export function ContactsPage() {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loadingContacts, setLoadingContacts] = useState(true);
@@ -133,7 +113,6 @@ export function ContactsPage() {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
   const [viewingContactId, setViewingContactId] = useState<string | null>(null);
   const reduceMotion = useReducedMotion();
   const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
@@ -260,23 +239,7 @@ export function ContactsPage() {
     return matchesQuery && matchesKind && matchesStatus;
   });
 
-  const itemsPerPage = 5;
-  const totalPages = Math.ceil(visibleContacts.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedContacts = visibleContacts.slice(startIndex, endIndex);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [query, kind, status]);
-
-  useEffect(() => {
-    if (totalPages === 0) {
-      setCurrentPage(1);
-      return;
-    }
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
+  const { rows: paginatedContacts, pagination, changeFilter } = usePagination(visibleContacts);
 
   const viewingContact = contacts.find((contact) => contact.id === viewingContactId) ?? null;
 
@@ -418,7 +381,7 @@ export function ContactsPage() {
               <Search className="h-4 w-4 text-faint" />
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => changeFilter(setQuery, event.target.value)}
                 placeholder="Buscar por nombre..."
                 aria-label="Buscar por nombre"
                 className="w-full bg-transparent outline-none placeholder:text-faint"
@@ -428,8 +391,8 @@ export function ContactsPage() {
               <Select
                 label="Todos los tipos"
                 compact
-                defaultValue=""
-                onValueChange={setKind}
+                value={kind}
+                onValueChange={(value) => changeFilter(setKind, value)}
                 options={[
                   { value: "", label: "Todos los tipos" },
                   { value: "Cliente", label: "Cliente" },
@@ -440,8 +403,8 @@ export function ContactsPage() {
               <Select
                 label="Todos los estados"
                 compact
-                defaultValue=""
-                onValueChange={setStatus}
+                value={status}
+                onValueChange={(value) => changeFilter(setStatus, value)}
                 options={[
                   { value: "", label: "Todos los estados" },
                   { value: "Activo", label: "Activo" },
@@ -452,155 +415,109 @@ export function ContactsPage() {
           </div>
 
           {visibleContacts.length === 0 ? (
-            <div className="min-h-91 border-t border-border px-6 py-14 text-center">
+            <div className="h-92 border-t border-border px-6 py-14 text-center">
               <p className="font-display text-base font-semibold">Ningún contacto coincide</p>
               <p className="mx-auto mt-1 max-w-md text-sm text-subtle">
                 Prueba con otro nombre, tipo o estado.
               </p>
             </div>
           ) : (
-            <>
-              <div className="min-h-91 max-w-full overflow-x-auto">
-                <motion.div
-                  key={currentPage}
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  transition={fade}
-                  className="w-fit min-w-full"
-                >
-                  <table className="w-full min-w-0 text-left text-sm">
-                    <thead>
-                      <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
-                        <th className="px-5 py-3 font-medium">Contacto</th>
-                        <th className="px-5 py-3 font-medium">Tipo</th>
-                        <th className="px-5 py-3 font-medium">Correo</th>
-                        <th className="px-5 py-3 font-medium">Teléfono</th>
-                        <th className="px-5 py-3 font-medium">RFC</th>
-                        <th className="px-5 py-3 font-medium">Estado</th>
-                        <th className="px-3 py-3 font-medium">Acciones</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {paginatedContacts.map((contact, index) => (
-                        <tr
-                          key={contact.id}
-                          role="button"
-                          tabIndex={0}
-                          aria-label={`Ver contacto ${contact.name}`}
-                          onClick={() => openContactDetail(contact.id)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter" || event.key === " ") {
-                              event.preventDefault();
-                              openContactDetail(contact.id);
-                            }
-                          }}
-                          className="cursor-pointer transition-colors hover:bg-overlay-soft"
+            <div className="h-92 max-w-full overflow-x-auto">
+              <motion.div
+                key={pagination.page}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={fade}
+                className="w-fit min-w-full"
+              >
+                <table className="w-full min-w-0 text-left text-sm">
+                  <thead className="whitespace-nowrap">
+                    <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+                      <th className="px-5 py-3 font-medium">Contacto</th>
+                      <th className="px-5 py-3 font-medium">Tipo</th>
+                      <th className="px-5 py-3 font-medium">Correo</th>
+                      <th className="px-5 py-3 font-medium">Teléfono</th>
+                      <th className="px-5 py-3 font-medium">RFC</th>
+                      <th className="px-5 py-3 font-medium">Estado</th>
+                      <th className="px-3 py-3 font-medium">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {paginatedContacts.map((contact, index) => (
+                      <tr
+                        key={contact.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Ver contacto ${contact.name}`}
+                        onClick={() => openContactDetail(contact.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            openContactDetail(contact.id);
+                          }
+                        }}
+                        className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-[11px] font-semibold text-primary">
+                              {initials(contact.name)}
+                            </span>
+                            <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                              {contact.name}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                          {contact.kind}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                          {blank(contact.email)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                          {blank(contact.phone)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                          {blank(contact.rfc)}
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                          <StatusBadge status={contact.status} />
+                        </td>
+                        <td
+                          className="px-3 py-3.5"
+                          onClick={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => event.stopPropagation()}
                         >
-                          <td className="px-5 py-3.5">
-                            <div className="flex items-center gap-3">
-                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-[11px] font-semibold text-primary">
-                                {initials(contact.name)}
-                              </span>
-                              <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
-                                {contact.name}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                            {contact.kind}
-                          </td>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                            {blank(contact.email)}
-                          </td>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                            {blank(contact.phone)}
-                          </td>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
-                            {blank(contact.rfc)}
-                          </td>
-                          <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
-                            <StatusBadge status={contact.status} />
-                          </td>
-                          <td
-                            className="px-3 py-3.5"
-                            onClick={(event) => event.stopPropagation()}
-                            onKeyDown={(event) => event.stopPropagation()}
-                          >
-                            <RowActionsMenu
-                              buttonLabel={`Acciones de ${contact.name}`}
-                              opensUp={
-                                index > 0 || paginatedContacts.length - 1 === index
-                              }
-                              actions={[
-                                {
-                                  label: "Ver contacto",
-                                  icon: Eye,
-                                  onSelect: () => openContactDetail(contact.id),
-                                },
-                                {
-                                  label: "Editar",
-                                  icon: Pencil,
-                                  onSelect: (trigger) => openEditor(contact, trigger),
-                                },
-                                contact.status === "Activo"
-                                  ? { label: "Inactivar", icon: UserMinus, danger: true }
-                                  : { label: "Activar", icon: UserCheck },
-                              ]}
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </motion.div>
-              </div>
-
-              <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs text-muted-foreground">
-                  Mostrando {visibleContacts.length > 0 ? startIndex + 1 : "0"}–
-                  {endIndex <= visibleContacts.length
-                    ? `${endIndex}`
-                    : `${visibleContacts.length}`}{" "}
-                  de {visibleContacts.length}{" "}
-                  {visibleContacts.length === 1 ? "contacto" : "contactos"}
-                </p>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={currentPage === 1 || totalPages === 0}
-                    onClick={() => setCurrentPage((prev) => prev - 1)}
-                    aria-label="Página anterior"
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  {Array.from({ length: totalPages }, (_, index) => (
-                    <button
-                      key={index}
-                      type="button"
-                      onClick={() => setCurrentPage(index + 1)}
-                      className={`${
-                        currentPage === index + 1
-                          ? "border-muted bg-overlay-strong text-muted-foreground/80"
-                          : "border-border bg-white text-muted-foreground"
-                      } grid h-8 w-8 place-items-center rounded-lg border text-sm font-medium`}
-                    >
-                      {index + 1}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    disabled={currentPage >= totalPages || totalPages === 0}
-                    onClick={() => setCurrentPage((prev) => prev + 1)}
-                    aria-label="Página siguiente"
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </>
+                          <RowActionsMenu
+                            buttonLabel={`Acciones de ${contact.name}`}
+                            opensUp={
+                              index > 0 || paginatedContacts.length - 1 === index
+                            }
+                            actions={[
+                              {
+                                label: "Ver contacto",
+                                icon: Eye,
+                                onSelect: () => openContactDetail(contact.id),
+                              },
+                              {
+                                label: "Editar",
+                                icon: Pencil,
+                                onSelect: (trigger) => openEditor(contact, trigger),
+                              },
+                              contact.status === "Activo"
+                                ? { label: "Inactivar", icon: UserMinus, danger: true }
+                                : { label: "Activar", icon: UserCheck },
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </motion.div>
+            </div>
           )}
+          <TablePagination pagination={pagination} singular="contacto" plural="contactos" />
         </div>
         </motion.div>
         )}

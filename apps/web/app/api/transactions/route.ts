@@ -457,7 +457,7 @@ export async function PATCH(request: NextRequest) {
 
     const { data: existing, error: existingError } = await supabase
         .from("transactions")
-        .select("id")
+        .select("id, category_id")
         .eq("id", body.id)
         .eq("financial_space_id", financialSpaceId)
         .maybeSingle();
@@ -484,7 +484,8 @@ export async function PATCH(request: NextRequest) {
             from_account_id: update.from_account_id,
             to_account_id: update.to_account_id,
             contact_id: update.contact_id,
-            category_id: update.category_id,
+            // UPDATE OF category_id valida que esté activa, incluso si el valor no cambió.
+            ...(existing.category_id === update.category_id ? {} : { category_id: update.category_id }),
             status: update.status,
             notes: update.notes,
         })

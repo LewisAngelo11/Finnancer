@@ -20,6 +20,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { SectionTabs } from "./section-tabs";
+import { TablePagination, usePagination } from "./table-pagination";
 import type { ContactKind } from "@/components/dashboard/contact-form-dialog";
 
 export type ContactSummary = {
@@ -153,43 +155,48 @@ function kindPhrase(kind: ContactKind) {
   return kind;
 }
 
-function ActivityTable({ rows }: { rows: PreviewMovement[] }) {
+function ActivityTable({ rows: movements }: { rows: PreviewMovement[] }) {
+  const { rows, pagination } = usePagination(movements, 3);
+
   return (
-    <div className="min-w-0 max-w-full overflow-x-auto">
-      <table className="w-full min-w-160 text-left text-sm">
-        <thead>
-          <tr className="border-b border-border text-xs font-medium uppercase tracking-wide text-faint">
-            <th className="px-5 py-3 font-medium">Fecha</th>
-            <th className="px-5 py-3 font-medium">Concepto</th>
-            <th className="px-5 py-3 font-medium">Tipo</th>
-            <th className="px-5 py-3 font-medium">Estado</th>
-            <th className="px-5 py-3 text-right font-medium">Importe</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border">
-          {rows.map((row) => (
-            <tr key={`${row.date}-${row.concept}`}>
-              <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">{row.date}</td>
-              <td className="whitespace-nowrap px-5 py-3.5 font-medium text-foreground">{row.concept}</td>
-              <td className="whitespace-nowrap px-5 py-3.5">
-                <TypePill type={row.type} />
-              </td>
-              <td className={`whitespace-nowrap px-5 py-3.5 text-sm font-medium ${statusClass(row.status)}`}>
-                {row.status}
-              </td>
-              <td
-                className={`whitespace-nowrap px-5 py-3.5 text-right font-semibold ${
-                  row.amount < 0 ? "text-foreground" : "text-primary"
-                }`}
-              >
-                {row.amount < 0 ? "−" : "+"}
-                {formatMoney(Math.abs(row.amount))}
-              </td>
+    <>
+      <div className="h-51 min-w-0 max-w-full overflow-x-auto">
+        <table className="w-full min-w-160 text-left text-sm">
+          <thead className="whitespace-nowrap">
+            <tr className="border-b border-border text-xs font-medium uppercase tracking-wide text-faint">
+              <th className="px-5 py-3 font-medium">Fecha</th>
+              <th className="px-5 py-3 font-medium">Concepto</th>
+              <th className="px-5 py-3 font-medium">Tipo</th>
+              <th className="px-5 py-3 font-medium">Estado</th>
+              <th className="px-5 py-3 text-right font-medium">Importe</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody className="divide-y divide-border">
+            {rows.map((row) => (
+              <tr key={`${row.date}-${row.concept}`}>
+                <td className="whitespace-nowrap px-5 py-3.5 text-muted-foreground">{row.date}</td>
+                <td className="whitespace-nowrap px-5 py-3.5 font-medium text-foreground">{row.concept}</td>
+                <td className="whitespace-nowrap px-5 py-3.5">
+                  <TypePill type={row.type} />
+                </td>
+                <td className={`whitespace-nowrap px-5 py-3.5 text-sm font-medium ${statusClass(row.status)}`}>
+                  {row.status}
+                </td>
+                <td
+                  className={`whitespace-nowrap px-5 py-3.5 text-right font-semibold ${
+                    row.amount < 0 ? "text-foreground" : "text-primary"
+                  }`}
+                >
+                  {row.amount < 0 ? "−" : "+"}
+                  {formatMoney(Math.abs(row.amount))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <TablePagination pagination={pagination} singular="movimiento" plural="movimientos" />
+    </>
   );
 }
 
@@ -202,7 +209,7 @@ function TypePill({ type }: { type: PreviewMovement["type"] }) {
         : "bg-sky-500/10 text-sky-700";
 
   return (
-    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${classes}`}>{type}</span>
+    <span className={`flex w-fit rounded-full px-2.5 py-1 text-xs font-medium ${classes}`}>{type}</span>
   );
 }
 
@@ -431,27 +438,7 @@ export function ContactDetail({
         </div>
       </div>
 
-      <div className="scrollbar-hidden mt-6 flex gap-6 overflow-x-auto border-b border-border" role="tablist" aria-label="Secciones del contacto">
-        {tabs.map((item) => {
-          const selected = tab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={selected}
-              onClick={() => setTab(item.id)}
-              className={`-mb-px shrink-0 border-b-2 pb-3 text-sm font-medium transition-colors ${
-                selected
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-subtle hover:text-foreground"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <SectionTabs label="Secciones del contacto" tabs={tabs} value={tab} onChange={setTab} />
 
       {tab === "resumen" ? (
         <div className="mt-6">
@@ -528,7 +515,7 @@ export function ContactDetail({
               </div>
               ) : null}
             </div>
-            <ActivityTable rows={visibleMovements} />
+            <ActivityTable key={activityFilter} rows={visibleMovements} />
             <div className="border-t border-border px-5 py-3">
               <button
                 type="button"

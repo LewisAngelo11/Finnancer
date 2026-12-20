@@ -15,8 +15,8 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import Image from "next/image";
 import type { ComponentType } from "react";
+import { LogoMark } from "../logo";
 import {
   cashFlow,
   cashFlowMax,
@@ -51,13 +51,7 @@ function Sidebar() {
   return (
     <aside className="hidden w-44 shrink-0 flex-col border-r border-border bg-surface-2 sm:flex">
       <div className="flex h-14 items-center gap-2 border-b border-border px-4">
-        <Image
-          src="/logo.png"
-          alt=""
-          width={500}
-          height={500}
-          className="h-7 w-auto"
-        />
+        <LogoMark className="h-7 w-auto" />
         <span className="text-sm font-bold">Finnancer</span>
       </div>
 

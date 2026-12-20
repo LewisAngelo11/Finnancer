@@ -30,8 +30,7 @@ import {
   listFinancialAccounts,
   type FinancialAccount,
 } from "@/lib/services/accounts";
-import { categoriaFromRecord, type Categoria } from "../category-form-dialog";
-import { categoriesOf, listCategories } from "@/lib/services/categories";
+import { categoriesOf, categoryOption, listCategories, type CategoryRecord } from "@/lib/services/categories";
 import { ApiError } from "@/lib/services/api";
 import {
   createFrequentTransaction,
@@ -181,7 +180,7 @@ export function FrequentTransactionForm({
   const [cuentaDestinoId, setCuentaDestinoId] = useState(
     frequentTransaction?.to_account_id ?? "",
   );
-  const [categories, setCategories] = useState<Categoria[]>([]);
+  const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [contacts, setContacts] = useState<ContactRecord[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [cuentaId, setCuentaId] = useState(initialAccountId(kind, frequentTransaction));
@@ -223,10 +222,9 @@ export function FrequentTransactionForm({
     return [];
   }, [contacts, kind]);
 
-  const categoryOptions = categories.map((categoria) => ({
-    value: String(categoria.id),
-    label: categoria.nombre,
-  }));
+  const categoryOptions = kind === "transfer"
+    ? []
+    : categoriesOf(categories, kind, frequentTransaction?.category_id).map(categoryOption);
 
   const accountOptions = cuentasDisponibles.map((cuenta) => ({
     value: cuenta.id,
@@ -269,14 +267,7 @@ export function FrequentTransactionForm({
         setAccounts(cuentas);
         setLoadError("");
 
-        if (kind !== "transfer") {
-          setCategories(
-            categoriesOf(
-              categorias,
-              kind === "income" ? "income" : "expense",
-            ).map(categoriaFromRecord),
-          );
-        }
+        setCategories(categorias);
 
         if (!editing) {
           if (cuentas.length >= 1) {

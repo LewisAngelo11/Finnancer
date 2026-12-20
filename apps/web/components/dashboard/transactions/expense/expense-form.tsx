@@ -28,9 +28,8 @@ import { Select } from "../../../ui/select";
 import { listContacts, type ContactRecord } from "@/lib/services/contacts";
 import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
 
-import { categoriaFromRecord, type Categoria } from "../../category-form-dialog";
 import { TransactionScheduleSection } from "../transaction-schedule-section";
-import { categoriesOf, listCategories } from "@/lib/services/categories";
+import { categoriesOf, categoryOption, listCategories, type CategoryRecord } from "@/lib/services/categories";
 import {
   type TransactionInput,
   type TransactionRecord,
@@ -305,7 +304,7 @@ export function ExpenseForm({
   const [programmed, setProgrammed] = useState(false);
   const [suppliers, setSupplier] = useState<ContactRecord[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
-  const [categories, setCategories] = useState<Categoria[]>([]);
+  const [categories, setCategories] = useState<CategoryRecord[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -354,10 +353,7 @@ export function ExpenseForm({
 
     categoria: {
       ...campos.categoria,
-      options: categories.map(categoria => ({
-        value: String(categoria.id),
-        label: categoria.nombre,
-      })),
+      options: categoriesOf(categories, "expense", transaction?.category_id).map(categoryOption),
     }
   };
 
@@ -373,10 +369,14 @@ export function ExpenseForm({
         return;
       }
 
+      if (!categoriaId) {
+        setLoadError("Selecciona una categoría.");
+        return;
+      }
+
       const montoSinFormato = monto.replace(/[^\d.]/g, "");
       const accountIdFormat = cuentaId.trim() === "" ? null : cuentaId;
       const contactIdFormat = contactoId.trim() === "" ? null : contactoId;
-      const categoryIdFormat = categoriaId.trim() === "" ? null : categoriaId;
 
       const body: TransactionInput = {
         type: "expense",
@@ -387,7 +387,7 @@ export function ExpenseForm({
         time: hora,
         from_account_id: accountIdFormat,
         contact_id: contactIdFormat,
-        category_id: categoryIdFormat,
+        category_id: categoriaId,
         status: estado,
         notes: notas,
       };
@@ -437,9 +437,7 @@ export function ExpenseForm({
       const proveedor = contactos.filter(c => c.kind !== "client");
       setSupplier(proveedor);
       setAccounts(cuentas);
-      setCategories(
-        categoriesOf(categorias, "expense").map(categoriaFromRecord)
-      );
+      setCategories(categorias);
 
     } catch (error: unknown) {
       setLoadError(
@@ -504,6 +502,7 @@ export function ExpenseForm({
         onSubmit={handleSubmit}
         className="mt-8 rounded-2xl border border-border bg-surface p-6 sm:p-8"
       >
+        {loadError && <p role="alert" className="mb-4 text-sm text-red-500">{loadError}</p>}
         <div className="space-y-5">
           <CampoInput
             campo={camposFormulario.concepto}

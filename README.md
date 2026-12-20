@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="apps/web/public/logo.png" width="56" alt=""><br>
+  <img src="apps/web/app/icon.svg" width="56" alt=""><br>
   Finnancer
 </h1>
 

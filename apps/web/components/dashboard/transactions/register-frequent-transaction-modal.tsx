@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type SubmitEvent } from "react";
 import {
   ArrowLeftRight,
   ArrowUpRight,
@@ -16,6 +16,7 @@ import toast from "react-hot-toast";
 
 import { DateInput } from "../../ui/date-input";
 import { MoneyInput } from "../../ui/money-input";
+import { Select } from "../../ui/select";
 import { TimeInput } from "../../ui/time-input";
 import { GsapZoomModalShell } from "../gsap-zoom-modal-shell";
 import type { ModalOrigin } from "../../auth-modal-shell";
@@ -26,6 +27,7 @@ import {
   type TransactionType,
 } from "@/lib/services/transactions";
 import { ApiError } from "@/lib/services/api";
+import { categoriesOf, categoryOption, type CategoryRecord } from "@/lib/services/categories";
 
 const fieldClasses =
   "relative flex items-center gap-3 rounded-xl border border-border bg-overlay px-4 transition-colors focus-within:border-primary/50";
@@ -140,6 +142,7 @@ function buildSummaryRows(frequent: FrequentTransactionRecord): SummaryRow[] {
 export type RegisterFrequentTransactionModalProps = {
   open: boolean;
   frequent: FrequentTransactionRecord | null;
+  categories?: CategoryRecord[];
   origin?: ModalOrigin | null;
   onClose: () => void;
   onSuccess?: () => void;
@@ -153,6 +156,7 @@ export type RegisterFrequentTransactionModalProps = {
 export function RegisterFrequentTransactionModal({
   open,
   frequent,
+  categories = [],
   origin = null,
   onClose,
   onSuccess,
@@ -163,6 +167,7 @@ export function RegisterFrequentTransactionModal({
   const [time, setTime] = useState("");
   const [useCurrentDateTime, setUseCurrentDateTime] = useState(false);
   const [notes, setNotes] = useState("");
+  const [replacementId, setReplacementId] = useState("");
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -173,16 +178,26 @@ export function RegisterFrequentTransactionModal({
     setTime("");
     setUseCurrentDateTime(false);
     setNotes(frequent.notes ?? "");
+    setReplacementId("");
     setLoading(false);
   }, [open, frequent]);
 
   const copy = frequent ? TYPE_COPY[frequent.type] : null;
   const TypeIcon = copy?.icon ?? Bookmark;
   const summaryRows = frequent ? buildSummaryRows(frequent) : [];
+  const available = frequent && frequent.type !== "transfer"
+    ? categoriesOf(categories, frequent.type)
+    : [];
+  const needsCategory = frequent && frequent.type !== "transfer"
+    && !available.some((category) => category.id === frequent.category_id);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!frequent || loading) return;
+    if (needsCategory && !replacementId) {
+      toast.error("Selecciona una categoría activa.");
+      return;
+    }
 
     const parsedAmount = Number(amount.replace(/[^\d.]/g, ""));
     if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
@@ -212,7 +227,7 @@ export function RegisterFrequentTransactionModal({
       from_account_id: frequent.from_account_id,
       to_account_id: frequent.to_account_id,
       contact_id: frequent.contact_id,
-      category_id: frequent.category_id,
+      category_id: needsCategory ? replacementId : frequent.category_id,
       status: frequent.default_status,
       notes: notes.trim() ? notes.trim() : null,
     };
@@ -307,6 +322,22 @@ export function RegisterFrequentTransactionModal({
                 </div>
               ))}
             </dl>
+
+            {needsCategory && (
+              <div>
+                <p className="mb-2 text-sm text-muted-foreground">
+                  La categoría de la plantilla ya no está disponible. Elige otra para este movimiento.
+                </p>
+                <Select
+                  label="Categoría activa"
+                  options={available.map(categoryOption)}
+                  value={replacementId}
+                  onValueChange={setReplacementId}
+                  required
+                  disabled={loading}
+                />
+              </div>
+            )}
 
             <div>
               <label htmlFor="register-frequent-amount" className={labelClasses}>

@@ -328,6 +328,8 @@ Cuentas
 
 Contactos
 
+Categorías
+
 Contabilidad
 ├── Asientos contables
 ├── Libro diario
@@ -350,7 +352,7 @@ histórica, no como backlog activo.
 
 Tener un enlace en el Sidebar no significa que su página o lógica estén
 implementadas. Hoy tienen implementación real (con distintos grados de
-persistencia): Panel base, Transacciones (UI), Mis Cuentas, Contactos y Ajustes
+persistencia): Panel base, Transacciones (UI), Mis Cuentas, Contactos, Categorías y Ajustes
 del espacio. Facturación, Conciliación Bancaria, Contabilidad y Reportes siguen
 principalmente como navegación.
 
@@ -453,18 +455,19 @@ Transferencias:
 * Estado: `Completada` | `Pendiente`.
 * Solo mueve saldo entre cuentas; no afecta totales de ingresos ni gastos.
 
-## Categorías (soporte de Ingresos/Gastos)
+## Categorías
 
-Las categorías viven en `categories` y se gestionan desde el apartado de
-categorías dentro de Ingresos/Gastos (no son un ítem del Sidebar).
+El módulo `/app/categorias` reúne el catálogo de ingresos y gastos del
+espacio actual. Usa `GET/POST/PATCH /api/categories` y la tabla `categories`.
 
-* Tipo: `income` | `expense`. Se fija al crear y **no se puede cambiar**.
-* Globales: `financial_space_id` null, sembradas en la migración; el cliente no
-  puede crear ni editar globales.
-* Personalizadas: pertenecen a un espacio; el usuario puede crearlas y editar
-  nombre/descripción (API `GET/POST/PATCH /api/categories`).
-* Nombre único por tipo entre activas (globales o por espacio); descripción
-  opcional ≤ 280 caracteres; se archivan, no se borran.
+* Las predeterminadas tienen `financial_space_id` nulo y son de solo lectura.
+* Solo `owner` y `admin` pueden crear, editar, archivar o restaurar las
+  personalizadas de su espacio. El tipo (`income` o `expense`) se fija al crear.
+* El nombre es único entre las activas del mismo tipo y origen, por espacio
+  para las personalizadas. La descripción admite hasta 280 caracteres.
+* El historial conserva sus referencias al archivar. Los movimientos nuevos
+  solo admiten categorías activas del tipo correspondiente. Si una plantilla
+  usa una archivada, se elige una activa al registrar el movimiento.
 
 ---
 

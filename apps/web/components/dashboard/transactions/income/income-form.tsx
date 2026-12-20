@@ -35,9 +35,8 @@ import {
 import { listContacts, type ContactRecord } from "@/lib/services/contacts";
 import { listFinancialAccounts, type FinancialAccount } from "@/lib/services/accounts";
 
-import { categoriaFromRecord, type Categoria } from "../../category-form-dialog";
 import { TransactionScheduleSection } from "../transaction-schedule-section";
-import { categoriesOf, listCategories } from "@/lib/services/categories";
+import { categoriesOf, categoryOption, listCategories, type CategoryRecord } from "@/lib/services/categories";
 import { isDateTimeInFuture } from "@/lib/utils/is-date-time-in-future";
 import { ApiError } from "@/lib/services/api";
 import toast from "react-hot-toast";
@@ -305,7 +304,7 @@ export function IncomeForm({
   const [programmed, setProgrammed] = useState(false);
   const [clients, setClients] = useState<ContactRecord[]>([]);
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
-  const [categories, setCategories] = useState<Categoria[]>([]);
+  const [categories, setCategories] = useState<CategoryRecord[]>([]);
 
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -354,10 +353,7 @@ export function IncomeForm({
 
     categoria: {
       ...campos.categoria,
-      options: categories.map(categoria => ({
-        value: String(categoria.id),
-        label: categoria.nombre,
-      })),
+      options: categoriesOf(categories, "income", transaction?.category_id).map(categoryOption),
     }
   };
 
@@ -373,10 +369,14 @@ export function IncomeForm({
         return;
       }
 
+      if (!categoriaId) {
+        setLoadError("Selecciona una categoría.");
+        return;
+      }
+
       const montoSinFormato = monto.replace(/[^\d.]/g, "");
       const accountIdFormat = cuentaId.trim() === "" ? null : cuentaId;
       const contactIdFormat = contactoId.trim() === "" ? null : contactoId;
-      const categoryIdFormat = categoriaId.trim() === "" ? null : categoriaId;
 
       const body: TransactionInput = {
         type: "income",
@@ -387,7 +387,7 @@ export function IncomeForm({
         time: hora,
         to_account_id: accountIdFormat,
         contact_id: contactIdFormat,
-        category_id: categoryIdFormat,
+        category_id: categoriaId,
         status: estado,
         notes: notas,
       };
@@ -437,9 +437,7 @@ export function IncomeForm({
       const clientes = contactos.filter(c => c.kind !== "supplier");
       setClients(clientes);
       setAccounts(cuentas);
-      setCategories(
-        categoriesOf(categorias, "income").map(categoriaFromRecord)
-      );
+      setCategories(categorias);
 
     } catch (error: unknown) {
       setLoadError(
@@ -504,6 +502,7 @@ export function IncomeForm({
         onSubmit={handlesubmit}
         className="mt-8 rounded-2xl border border-border bg-surface p-6 sm:p-8"
       >
+        {loadError && <p role="alert" className="mb-4 text-sm text-red-500">{loadError}</p>}
         <div className="space-y-5">
           <CampoInput
             campo={camposFormulario.concepto}

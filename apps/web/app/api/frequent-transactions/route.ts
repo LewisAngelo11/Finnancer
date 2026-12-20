@@ -261,25 +261,15 @@ function readFrequentWrite(
     }
 
     if (body.type === "transfer") {
-        if (
-            body.payment_method != null
-            || categoryId !== null
-            || contactId !== null
-        ) {
+        if (body.payment_method != null || categoryId !== null || contactId !== null) {
             return invalidFrequentData();
         }
 
         if (body.default_status === "completed") {
-            if (
-                fromAccountId === null
-                || toAccountId === null
-                || fromAccountId === toAccountId
-            ) {
+            if (fromAccountId === null || toAccountId === null || fromAccountId === toAccountId) {
                 return invalidFrequentData();
             }
-        } else if (
-            fromAccountId !== null
-            && toAccountId !== null
+        } else if (fromAccountId !== null && toAccountId !== null
             && fromAccountId === toAccountId
         ) {
             return invalidFrequentData();
@@ -354,17 +344,11 @@ function readFrequentUpdate(
         return invalidFrequentData();
     }
 
-    if (
-        !isFrequentName(body.name)
-        || !isFrequentConcept(body.concept)
-    ) {
+    if (!isFrequentName(body.name) || !isFrequentConcept(body.concept)) {
         return invalidFrequentData();
     }
 
-    if (
-        !isFrequentDefaultStatus(body.default_status)
-        || !isStatusAllowedForType(type, body.default_status)
-    ) {
+    if (!isFrequentDefaultStatus(body.default_status) || !isStatusAllowedForType(type, body.default_status)) {
         return invalidFrequentData();
     }
 
@@ -391,27 +375,15 @@ function readFrequentUpdate(
     }
 
     if (type === "transfer") {
-        if (
-            body.payment_method != null
-            || categoryId !== null
-            || contactId !== null
-        ) {
+        if (body.payment_method != null || categoryId !== null || contactId !== null) {
             return invalidFrequentData();
         }
 
         if (body.default_status === "completed") {
-            if (
-                fromAccountId === null
-                || toAccountId === null
-                || fromAccountId === toAccountId
-            ) {
+            if (fromAccountId === null || toAccountId === null || fromAccountId === toAccountId) {
                 return invalidFrequentData();
             }
-        } else if (
-            fromAccountId !== null
-            && toAccountId !== null
-            && fromAccountId === toAccountId
-        ) {
+        } else if (fromAccountId !== null && toAccountId !== null && fromAccountId === toAccountId) {
             return invalidFrequentData();
         }
 
@@ -670,7 +642,7 @@ export async function PATCH(request: NextRequest) {
 
     const { data: existing, error: existingError } = await supabase
         .from("frequent_transactions")
-        .select("id, type")
+        .select("id, type, category_id")
         .eq("id", body.id)
         .eq("financial_space_id", financialSpaceId)
         .maybeSingle();
@@ -703,7 +675,8 @@ export async function PATCH(request: NextRequest) {
             from_account_id: update.from_account_id,
             to_account_id: update.to_account_id,
             contact_id: update.contact_id,
-            category_id: update.category_id,
+            // UPDATE OF category_id valida que esté activa, incluso si el valor no cambió.
+            ...(existing.category_id === update.category_id ? {} : { category_id: update.category_id }),
             default_status: update.default_status,
             notes: update.notes,
             archived_at: update.archived_at,

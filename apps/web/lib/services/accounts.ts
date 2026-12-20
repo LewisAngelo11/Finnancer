@@ -25,6 +25,7 @@ export type FinancialAccount = {
   opening_balance_date: string;
   current_balance: number;
   created_at: string;
+  archived_at?: string;
   month_income: number;
   month_income_count: number;
   month_expense: number;
@@ -69,6 +70,13 @@ function normalizeFinancialAccount(account: FinancialAccount): FinancialAccount 
     month_income_count: finiteCount(account.month_income_count),
     month_expense: monthExpense,
     month_expense_count: finiteCount(account.month_expense_count),
+  };
+}
+
+export function accountOption(account: FinancialAccount) {
+  return {
+    value: account.id,
+    label: account.archived_at ? `${account.name} (archivada)` : account.name,
   };
 }
 

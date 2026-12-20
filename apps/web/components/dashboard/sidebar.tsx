@@ -27,6 +27,7 @@ import {
   Scale,
   Settings,
   Sparkles,
+  Tags,
   Users,
   Wallet,
   X,
@@ -77,6 +78,7 @@ const navItems: NavItem[] = [
     ],
   },
   { label: "Contactos", icon: Users, href: "/app/contactos" },
+  { label: "Categorías", icon: Tags, href: "/app/categorias" },
   {
     label: "Contabilidad",
     icon: BookOpen,

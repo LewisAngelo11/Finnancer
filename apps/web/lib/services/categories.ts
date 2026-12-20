@@ -18,14 +18,20 @@ export type CreateCategoryInput = {
   type: CategoryType;
 };
 
-export type UpdateCategoryInput = {
-  id: string;
-  name: string;
-  description: string | null;
-  type: CategoryType;
-}
+export type UpdateCategoryInput = CreateCategoryInput & { id: string };
 
-function isCategoryType(value: unknown): value is CategoryType {
+export type CategoryCatalog = {
+  categories: CategoryRecord[];
+  financialSpaceId: string;
+  canManage: boolean;
+};
+
+export const categoryTypes = [
+  { value: "income", label: "Ingreso" },
+  { value: "expense", label: "Gasto" },
+];
+
+export function isCategoryType(value: unknown): value is CategoryType {
   return value === "income" || value === "expense";
 }
 
@@ -56,51 +62,54 @@ export function normalizeCategoryRecord(value: unknown): CategoryRecord | null {
   };
 }
 
-// Retorna todas las categorías no archivadas, generales como custom
-export function categoriesOf(records: CategoryRecord[], type: CategoryType) {
+// Una referencia histórica se puede conservar al editar, nunca asignar a un alta.
+export function categoriesOf(records: CategoryRecord[], type: CategoryType, currentId?: string | null) {
   return records.filter(
-    (record) =>
-      record.archived_at === null &&
-      record.type === type,
+    (record) => record.type === type && (record.archived_at === null || record.id === currentId),
   );
 }
 
-// Retorna todas las categorías custom no archivadas
-export function customCategoriesOf(records: CategoryRecord[], type: CategoryType) {
-  return records.filter(
-    (record) =>
-      record.financial_space_id !== null &&
-      record.archived_at === null &&
-      record.type === type,
-  );
+export function categoryOption(category: CategoryRecord) {
+  return {
+    value: category.id,
+    label: category.archived_at ? `${category.name} (archivada)` : category.name,
+  };
 }
 
-export function createCategory(input: CreateCategoryInput) {
-  return apiRequest<{ category: CategoryRecord }>(
-    "/api/categories",
-    { method: "POST", body: input },
-    "No se pudo registrar la categoría.",
-  );
-}
-
-export async function listCategories() {
-  const data = await apiRequest<{ categories: unknown }>(
+export async function getCategoryCatalog(): Promise<CategoryCatalog> {
+  const data = await apiRequest<CategoryCatalog>(
     "/api/categories",
     { cache: "no-store" },
     "No se pudieron cargar las categorías.",
   );
   const rows = Array.isArray(data.categories) ? data.categories : [];
-
-  return rows.flatMap((row) => {
+  const categories = rows.flatMap((row) => {
     const category = normalizeCategoryRecord(row);
     return category ? [category] : [];
   });
+
+  return { categories, financialSpaceId: data.financialSpaceId, canManage: data.canManage === true };
 }
 
-export async function updateCategory(input: UpdateCategoryInput) {
+export async function listCategories() {
+  return (await getCategoryCatalog()).categories;
+}
+
+export function createCategory(input: CreateCategoryInput, spaceId: string) {
   return apiRequest<{ category: CategoryRecord }>(
     "/api/categories",
-    { method: "PATCH", body: input },
+    { method: "POST", body: { ...input, financial_space_id: spaceId } },
+    "No se pudo registrar la categoría.",
+  );
+}
+
+export function updateCategory(
+  input: UpdateCategoryInput | { id: string; action: "archive" | "restore" },
+  spaceId: string,
+) {
+  return apiRequest<{ category: CategoryRecord }>(
+    "/api/categories",
+    { method: "PATCH", body: { ...input, financial_space_id: spaceId } },
     "No se pudo actualizar la categoría.",
   );
 }

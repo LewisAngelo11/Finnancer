@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -28,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { completeOnboarding } from "@/lib/services/onboarding";
+import { LogoMark } from "./logo";
 import {
   PLANS,
   recommendPlan,
@@ -379,14 +379,7 @@ export function Onboarding() {
       <header className="relative z-10 border-b border-neutral-200 bg-white/70 shadow-[0_10px_30px_-10px_rgb(0_0_0/0.08)] backdrop-blur-sm">
         <div className="mx-auto flex w-[min(1120px,calc(100%-2rem))] items-center justify-between gap-3 py-4 sm:gap-6">
           <Link href="/" className="flex shrink-0 items-center">
-            <Image
-              src="/logo.png"
-              alt="Finnancer"
-              width={500}
-              height={500}
-              priority
-              className="h-8 w-auto flex"
-            />
+            <LogoMark alt="Finnancer" className="h-8 w-auto flex" />
             <span className="hidden md:flex ml-2 text-md font-bold text-neutral-900">Finnancer</span>
           </Link>
 

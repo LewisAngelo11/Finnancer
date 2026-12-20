@@ -9,8 +9,6 @@ import {
   CalendarCheck2,
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   CircleDollarSign,
   CreditCard,
   Landmark,
@@ -28,6 +26,12 @@ import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AccountDetail } from "@/components/dashboard/account-detail";
 import { RowActionsMenu } from "@/components/dashboard/row-actions-menu";
+import {
+  defaultPageSize,
+  TablePagination,
+  TablePaginationSkeleton,
+  usePagination,
+} from "@/components/dashboard/table-pagination";
 import { GsapZoomModalShell } from "@/components/dashboard/gsap-zoom-modal-shell";
 import {
   modalOriginFromElement,
@@ -146,33 +150,20 @@ function AccountsTable({
 }) {
   const reduceMotion = useReducedMotion();
   const fade = { duration: reduceMotion ? 0 : 0.22, ease: "easeOut" as const };
-  const itemsPerPage = 5;
-  const [currentPage, setCurrentPage] = useState(1);
-  const totalPages = Math.ceil(accountRows.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
-  const paginatedAccounts = accountRows.slice(startIndex, endIndex);
-
-  useEffect(() => {
-    if (totalPages === 0) {
-      setCurrentPage(1);
-      return;
-    }
-    if (currentPage > totalPages) setCurrentPage(totalPages);
-  }, [currentPage, totalPages]);
+  const { rows: paginatedAccounts, pagination } = usePagination(accountRows);
 
   return (
     <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
-      <div className="min-h-91 max-w-full overflow-x-auto">
+      <div className="h-98 max-w-full overflow-x-auto">
         <motion.div
-          key={currentPage}
+          key={pagination.page}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={fade}
           className="w-fit min-w-full"
         >
           <table className="w-full text-left text-xs">
-            <thead>
+            <thead className="whitespace-nowrap">
               <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
                 <th className="px-5 py-3.5 font-medium">Cuenta</th>
                 <th className="px-5 py-3.5 font-medium">Tipo y terminación</th>
@@ -279,50 +270,7 @@ function AccountsTable({
         </motion.div>
       </div>
 
-      <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs text-muted-foreground">
-          Mostrando {accountRows.length > 0 ? startIndex + 1 : "0"}–
-          {endIndex <= accountRows.length
-            ? `${endIndex}`
-            : `${accountRows.length}`}{" "}
-          de {accountRows.length}{" "}
-          {accountRows.length === 1 ? "cuenta" : "cuentas"}
-        </p>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            disabled={currentPage === 1 || totalPages === 0}
-            onClick={() => setCurrentPage((prev) => prev - 1)}
-            aria-label="Página anterior"
-            className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
-          {Array.from({ length: totalPages }, (_, index) => (
-            <button
-              key={index}
-              type="button"
-              onClick={() => setCurrentPage(index + 1)}
-              className={`${
-                currentPage === index + 1
-                  ? "border-muted bg-overlay-strong text-muted-foreground/80"
-                  : "border-border bg-white text-muted-foreground"
-              } grid h-8 w-8 place-items-center rounded-lg border text-sm font-medium`}
-            >
-              {index + 1}
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={currentPage >= totalPages || totalPages === 0}
-            onClick={() => setCurrentPage((prev) => prev + 1)}
-            aria-label="Página siguiente"
-            className="grid h-8 w-8 place-items-center rounded-lg border border-border text-faint disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
-        </div>
-      </div>
+      <TablePagination pagination={pagination} singular="cuenta" plural="cuentas" />
     </div>
   );
 }
@@ -334,9 +282,9 @@ function AccountsTableSkeleton() {
       aria-label="Cargando cuentas"
       className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
     >
-      <div className="min-h-91 max-w-full overflow-x-auto">
+      <div className="h-98 max-w-full overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead>
+          <thead className="whitespace-nowrap">
             <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
               <th className="px-5 py-3.5 font-medium">Cuenta</th>
               <th className="px-5 py-3.5 font-medium">Tipo y terminación</th>
@@ -349,7 +297,7 @@ function AccountsTableSkeleton() {
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {Array.from({ length: 5 }, (_, index) => (
+            {Array.from({ length: defaultPageSize }, (_, index) => (
               <tr key={index}>
                 <td className="px-5 py-4">
                   <div className="flex items-center gap-3">
@@ -386,14 +334,7 @@ function AccountsTableSkeleton() {
           </tbody>
         </table>
       </div>
-      <div className="flex flex-col gap-3 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <Skeleton width={148} height={12} radius={6} />
-        <div className="flex items-center gap-1">
-          <Skeleton width={32} height={32} radius={8} />
-          <Skeleton width={32} height={32} radius={8} />
-          <Skeleton width={32} height={32} radius={8} />
-        </div>
-      </div>
+      <TablePaginationSkeleton />
     </div>
   );
 }
@@ -832,6 +773,7 @@ export function AccountsPage() {
             transition={{ duration: 0.25 }}
           >
             <AccountDetail
+              key={viewingAccount.id}
               account={viewingAccount}
               onBack={() => setViewingAccountId(null)}
               onEdit={(trigger) =>

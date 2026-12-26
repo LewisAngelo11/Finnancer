@@ -211,6 +211,8 @@ export function TransactionDetail({
   const amountLabel = `${meta.amountPrefix}${formatMoney(transaction.amount)}`;
   const applied = isFinalStatus(transaction.status);
 
+  console.log(transaction);
+
   const infoItems =
     transaction.type === "transfer"
       ? [
@@ -433,7 +435,7 @@ export function TransactionDetail({
               label: "Fecha de creación",
               value: formatRegisteredAt(transaction.occurred_at),
             },
-            { label: "Registrado por", value: "—" },
+            { label: "Registrado por", value: transaction.creator?.name ?? "—" },
           ].map((row) => (
             <div
               key={row.label}

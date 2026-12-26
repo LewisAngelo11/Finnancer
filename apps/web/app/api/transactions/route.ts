@@ -319,7 +319,8 @@ export async function GET() {
             category:categories(id, name),
             contact:contacts(id, name),
             from_account:financial_accounts!from_account_id(id, name),
-            to_account:financial_accounts!to_account_id(id, name)
+            to_account:financial_accounts!to_account_id(id, name),
+            creator:profiles!created_by(id, name:full_name)
         `)
         .eq("financial_space_id", financialSpaceId)
         .order("occurred_at", { ascending: false });

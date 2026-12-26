@@ -24,7 +24,7 @@ export type TransactionRecord = {
     category_id: string | null;
     status: TransactionStatus;
     notes: string | null;
-    created_by: string | null;
+    creator: TransactionRelation | null;
 
     // Entidades relacionadas
     category: TransactionRelation | null;
@@ -135,9 +135,9 @@ export function normalizeTransactionRecord(value: unknown): TransactionRecord | 
         category_id: optionalId(row.category_id),
         status: row.status,
         notes: optionalText(row.notes),
-        created_by: optionalId(row.created_by),
 
         // Retornar relaciones normalizadas
+        creator: normalizeTransactionRelation(row.creator),
         category: normalizeTransactionRelation(row.category),
         contact: normalizeTransactionRelation(row.contact),
         from_account: normalizeTransactionRelation(row.from_account),

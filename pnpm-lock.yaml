@@ -7,10 +7,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      react-grid-layout:
-        specifier: ^3.1.0
-        version: 3.1.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
     devDependencies:
       turbo:
         specifier: ^2.0.0
@@ -42,6 +38,9 @@ importers:
       react-dom:
         specifier: 19.2.8
         version: 19.2.8(react@19.2.8)
+      react-grid-layout:
+        specifier: ^3.1.0
+        version: 3.1.0(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       react-hot-toast:
         specifier: ^2.6.1
         version: 2.6.1(@types/react-dom@19.2.7(@types/react@19.2.18))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)

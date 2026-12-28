@@ -603,6 +603,20 @@ body {
   scrollbar-width: none;
 }
 
+/* Espacio que ocupa el widget mientras se arrastra */
+.react-grid-placeholder {
+  background: #e5e7eb !important;
+  opacity: 0.65 !important;
+  border: 2px dashed #9ca3af !important;
+  border-radius: 16px !important;
+  transition: none !important;
+}
+
+/* Evitar que aparezca rojo */
+.react-grid-placeholder {
+  box-shadow: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-loader,
   .skeleton-loader::after,

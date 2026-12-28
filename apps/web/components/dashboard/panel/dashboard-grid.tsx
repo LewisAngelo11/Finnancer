@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Responsive, useContainerWidth, type ResponsiveLayouts, type Layout } from "react-grid-layout";
 
 import "react-grid-layout/css/styles.css";
-import "react-resizable/css/styles.css";
 
 import { KpiCard } from "./components/kpi-card";
 import { CashFlowWidget } from "./components/cash-flow-widget";
@@ -115,13 +114,10 @@ export function DashboardGrid() {
                         sm: 4,
                         xs: 1,
                     }}
+                    margin={[12, 12]}
                     containerPadding={[0, 0]}
                     onLayoutChange={(_layout: Layout, allLayouts: ResponsiveLayouts) => {
                         setResponsiveLayouts(allLayouts);
-                    }}
-                    gridConfig={{
-                        rowHeight: 60,
-                        margin: [12, 12]
                     }}
                     dragConfig={{
                         enabled: true,

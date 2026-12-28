@@ -72,8 +72,6 @@ export const MOCK_TOTAL_BALANCE: TotalBalanceData = {
 };
 
 export const MOCK_NET_FLOW: NetFlowData = {
-  total: 6260,
-  totalPast: 4200,
   expense: 3000,
   income: 9260
 };

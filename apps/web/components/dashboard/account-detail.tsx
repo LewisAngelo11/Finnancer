@@ -171,29 +171,66 @@ function RecentMovementsSkeleton() {
   return (
     <>
       {Array.from({ length: defaultPageSize }, (_, index) => (
-        <tr key={index}>
-          <td className="px-5 py-3.5">
+        <tr
+          key={index}
+          className="grid grid-cols-2 items-center gap-x-3 gap-y-3 p-3 lg:table-row lg:p-0"
+        >
+          {/* Concepto */}
+          <td className="col-span-2 min-w-0 lg:px-5 lg:py-3.5">
             <div className="flex items-center gap-3">
               <Skeleton width={36} height={36} radius={12} />
               <Skeleton width={148} height={14} />
             </div>
           </td>
-          <td className="px-5 py-3.5">
+          {/* Categoría */}
+          <td className="min-w-0 lg:px-5 lg:py-3.5">
+            <Skeleton
+              className="mb-1 lg:hidden"
+              width={48}
+              height={9}
+            />
             <Skeleton width={96} height={14} />
           </td>
-          <td className="px-5 py-3.5">
+          {/* Tipo de transacción */}
+          <td className="min-w-0 lg:px-5 lg:py-3.5">
+            <Skeleton
+              className="mb-1 lg:hidden"
+              width={112}
+              height={9}
+            />
             <Skeleton width={112} height={14} />
           </td>
-          <td className="px-5 py-3.5">
+          {/* Estado */}
+          <td className="min-w-0 lg:px-5 lg:py-3.5">
+            <Skeleton
+              className="mb-1 lg:hidden"
+              width={38}
+              height={9}
+            />
             <Skeleton width={84} height={24} radius={999} />
           </td>
-          <td className="px-5 py-3.5">
-            <div className="flex justify-end">
+          {/* Monto */}
+          <td className="min-w-0 lg:px-5 lg:py-3.5">
+            <Skeleton
+              className="mb-1 lg:hidden"
+              width={36}
+              height={9}
+            />
+            <div className="flex flex-col items-end gap-2">
               <Skeleton width={72} height={14} />
+              <Skeleton width={36} height={10} />
             </div>
           </td>
-          <td className="px-5 py-3.5">
-            <Skeleton width={132} height={14} />
+          {/* Fecha y hora */}
+          <td className="col-span-2 min-w-0 lg:px-5 lg:py-3.5">
+            <div className="flex items-center gap-2">
+              <Skeleton
+                className="lg:hidden"
+                width={72}
+                height={9}
+              />
+              <Skeleton width={132} height={14} />
+            </div>
           </td>
         </tr>
       ))}
@@ -378,16 +415,16 @@ export function AccountDetail({
               {loading ? (
                 <span className="sr-only">Cargando movimientos recientes</span>
               ) : null}
-              <div className="h-92 max-w-full overflow-x-auto">
+              <div className="h-232 lg:h-90 max-w-full overflow-hidden">
                 <motion.div
                   key={loading ? "loading" : pagination.page}
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   transition={fade}
-                  className="w-fit min-w-full"
+                  className="w-full"
                 >
-                  <table className="w-full min-w-0 text-left text-sm">
-                    <thead className="whitespace-nowrap">
+                  <table className="block w-full text-left text-sm lg:table">
+                    <thead className="hidden whitespace-nowrap lg:table-header-group">
                       <tr className="border-b border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
                         <th className="px-5 py-3 font-medium">Concepto</th>
                         <th className="px-5 py-3 font-medium">Categoría</th>
@@ -397,49 +434,65 @@ export function AccountDetail({
                         <th className="px-5 py-3 font-medium">Fecha y hora</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border">
+
+                    <tbody className="block divide-y divide-border lg:table-row-group">
                       {loading ? (
                         <RecentMovementsSkeleton />
                       ) : (
                         paginatedTransactions.map((row) => {
                           const amount = amountForAccount(row, account.id);
+
                           return (
                             <tr
                               key={row.id}
-                              className="transition-colors hover:bg-overlay-soft"
+                              className="grid grid-cols-2 items-center gap-x-3 gap-y-3 p-3 transition-colors hover:bg-overlay-soft lg:table-row lg:p-0"
                             >
-                              <td className="px-5 py-3.5">
+                              <td className="col-span-2 min-w-0 lg:px-5 lg:py-3.5">
                                 <div className="flex items-center gap-3">
                                   <TypeIconBadge type={row.type} />
-                                  <span className="whitespace-nowrap text-[12px] font-medium text-foreground">
+                                  <span className="truncate text-[12px] font-medium text-foreground">
                                     {row.concept}
                                   </span>
                                 </div>
                               </td>
                               <td
-                                className={`whitespace-nowrap px-5 py-3.5 text-[11px] ${
+                                className={`min-w-0 text-[11px] lg:whitespace-nowrap lg:px-5 lg:py-3.5 ${
                                   row.category?.name
                                     ? "text-muted-foreground"
                                     : "text-subtle/60"
                                 }`}
                               >
-                                {row.category?.name ?? "Sin categoría"}
+                                <span className="mb-1 block text-[9px] font-medium uppercase tracking-wide text-faint lg:hidden">
+                                  Categoría
+                                </span>
+                                <span className="block truncate">
+                                  {row.category?.name ?? "Sin categoría"}
+                                </span>
                               </td>
-                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                              <td className="min-w-0 text-[11px] text-muted-foreground lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                                <span className="mb-1 block text-[9px] font-medium uppercase tracking-wide text-faint lg:hidden">
+                                  Tipo de transacción
+                                </span>
                                 {TYPE_LABEL[row.type] ?? row.type}
                               </td>
-                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                              <td className="min-w-0 text-[11px] lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                                <span className="mb-1 block text-[9px] font-medium uppercase tracking-wide text-faint lg:hidden">
+                                  Estado
+                                </span>
                                 <StatusBadge status={row.status} />
                               </td>
                               <td
-                                className={`whitespace-nowrap px-5 py-3.5 text-right font-semibold ${amount.className}`}
+                                className={`min-w-0 text-right text-[12px] font-semibold lg:whitespace-nowrap lg:px-5 lg:py-3.5 ${amount.className}`}
                               >
                                 {amount.label}
                                 <p className="text-[10px] font-medium text-muted-foreground">
                                   {account.currency}
                                 </p>
                               </td>
-                              <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                              <td className="col-span-2 min-w-0 text-[11px] text-muted-foreground lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                                <span className="mr-2 text-[9px] font-medium uppercase tracking-wide text-faint lg:hidden">
+                                  Fecha y hora:
+                                </span>
                                 {formatDateTime(row.occurred_at)}
                               </td>
                             </tr>

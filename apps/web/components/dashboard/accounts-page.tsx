@@ -154,17 +154,17 @@ function AccountsTable({
 
   return (
     <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
-      <div className="h-98 max-w-full overflow-x-auto">
+      <div className="xs:min-h-190 lg:h-97 max-w-full overflow-hidden">
         <motion.div
           key={pagination.page}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={fade}
-          className="w-fit min-w-full"
+          className="w-full"
         >
-          <table className="w-full text-left text-xs">
-            <thead className="whitespace-nowrap">
-              <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
+          <table className="block w-full text-left text-xs lg:table">
+            <thead className="hidden border-b border-border bg-overlay-soft text-[11px] leading-4 uppercase tracking-wide text-subtle lg:table-header-group">
+              <tr>
                 <th className="px-5 py-3.5 font-medium">Cuenta</th>
                 <th className="px-5 py-3.5 font-medium">Tipo y terminación</th>
                 <th className="px-5 py-3.5 text-right font-medium">Saldo actual</th>
@@ -173,7 +173,7 @@ function AccountsTable({
                 <th className="px-5 py-3.5">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="block divide-y divide-border border-t border-border lg:table-row-group sm:border-t-0">
               {paginatedAccounts.map((account, index) => {
                 const Icon = account.type === "cash" ? Banknote : Landmark;
                 const formattedBalance = new Intl.NumberFormat("es-MX", {
@@ -199,34 +199,40 @@ function AccountsTable({
                         onView(account, event.currentTarget);
                       }
                     }}
-                    className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                    className="relative grid grid-cols-2 items-center gap-x-3 gap-y-3 p-3 cursor-pointer transition-colors hover:bg-overlay-soft lg:table-row lg:p-0"
                   >
-                    <td className="px-5 py-4">
+                    <td className="col-span-2 min-w-0 pr-10 lg:px-5 lg:py-4">
                       <div className="flex items-center gap-3">
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
                           <Icon className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <p className="whitespace-nowrap font-semibold text-foreground">
+                          <p className="wrap-break-word font-semibold text-foreground lg:whitespace-nowrap">
                             {account.name}
                           </p>
-                          <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
+                          <p className="mt-0.5 text-[10px] text-subtle">
                             {account.institution ?? "Fondos en efectivo"}
                           </p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-4 text-muted-foreground">
+                    <td className="min-w-0 text-muted-foreground lg:px-5 lg:py-4">
+                      <span className="mb-1 block text-[10px] text-faint lg:hidden">
+                        Tipo y terminación
+                      </span>
                       <p className="whitespace-nowrap">
                         {accountTypeLabels[account.type]}
                       </p>
-                      <p className="mt-0.5 whitespace-nowrap text-[10px] text-subtle">
+                      <p className="mt-0.5 text-[10px] text-subtle">
                         {account.last_four
                           ? `•••• ${account.last_four}`
                           : "Sin terminación"}
                       </p>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-4 text-right">
+                    <td className="min-w-0 text-right lg:whitespace-nowrap lg:px-5 lg:py-4">
+                      <span className="mb-1 block text-[10px] text-faint lg:hidden">
+                        Saldo actual
+                      </span>
                       <p className="font-display text-sm font-bold text-foreground">
                         {formattedBalance}
                       </p>
@@ -234,10 +240,20 @@ function AccountsTable({
                         {account.currency}
                       </p>
                     </td>
-                    <td className="whitespace-nowrap px-5 py-4">Manual</td>
-                    <td className="whitespace-nowrap px-5 py-4">Pendiente</td>
+                    <td className="flex items-center gap-2 text-xs lg:table-cell lg:whitespace-nowrap lg:px-5 lg:py-4">
+                      <span className="text-[10px] text-faint lg:hidden">
+                        Conexión:
+                      </span>
+                      Manual
+                    </td>
+                    <td className="flex items-center gap-2 text-xs lg:table-cell lg:whitespace-nowrap lg:px-5 lg:py-4">
+                      <span className="text-[10px] text-faint lg:hidden">
+                        Conciliación:
+                      </span>
+                      Pendiente
+                    </td>
                     <td
-                      className="z-10 px-3 py-4"
+                      className="absolute right-3 top-3 z-10 lg:static lg:px-3 lg:py-4"
                       onClick={(event) => event.stopPropagation()}
                       onKeyDown={(event) => event.stopPropagation()}
                     >
@@ -282,24 +298,27 @@ function AccountsTableSkeleton() {
       aria-label="Cargando cuentas"
       className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
     >
-      <div className="h-98 max-w-full overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="whitespace-nowrap">
-            <tr className="border-b border-border text-[10px] font-medium uppercase tracking-wide text-faint">
+      <div className="lg:h-98 max-w-full overflow-hidden">
+        <table className="block w-full text-left text-xs lg:table">
+          <thead className="hidden border-b border-border bg-overlay-soft text-[11px] leading-4 uppercase tracking-wide text-subtle lg:table-header-group">
+            <tr>
               <th className="px-5 py-3.5 font-medium">Cuenta</th>
               <th className="px-5 py-3.5 font-medium">Tipo y terminación</th>
               <th className="px-5 py-3.5 text-right font-medium">Saldo actual</th>
               <th className="px-5 py-3.5 font-medium">Conexión</th>
               <th className="px-5 py-3.5 font-medium">Conciliación</th>
-              <th className="sticky right-0">
+              <th className="px-3 py-3.5">
                 <span className="sr-only">Acciones</span>
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-border">
+          <tbody className="block divide-y divide-border lg:table-row-group">
             {Array.from({ length: defaultPageSize }, (_, index) => (
-              <tr key={index}>
-                <td className="px-5 py-4">
+              <tr
+                key={index}
+                className="relative grid grid-cols-2 items-center gap-x-3 gap-y-3 p-3 lg:table-row lg:p-0"
+              >
+                <td className="col-span-2 min-w-0 pr-10 lg:px-5 lg:py-4">
                   <div className="flex items-center gap-3">
                     <Skeleton width={36} height={36} radius={12} />
                     <div className="space-y-2">
@@ -308,25 +327,37 @@ function AccountsTableSkeleton() {
                     </div>
                   </div>
                 </td>
-                <td className="px-5 py-4">
+                <td className="min-w-0 lg:px-5 lg:py-4">
+                  <span className="mb-1 block text-[10px] text-faint lg:hidden">
+                    Tipo y terminación
+                  </span>
                   <div className="space-y-2">
                     <Skeleton width={112} height={14} />
                     <Skeleton width={72} height={10} />
                   </div>
                 </td>
-                <td className="px-5 py-4">
+                <td className="min-w-0 lg:px-5 lg:py-4">
+                  <span className="mb-1 block text-[10px] text-faint lg:hidden">
+                    Saldo actual
+                  </span>
                   <div className="flex flex-col items-end gap-2">
                     <Skeleton width={96} height={16} />
                     <Skeleton width={36} height={10} />
                   </div>
                 </td>
-                <td className="px-5 py-4">
+                <td className="flex items-center gap-2 lg:table-cell lg:px-5 lg:py-4">
+                  <span className="text-[10px] text-faint lg:hidden">
+                    Conexión:
+                  </span>
                   <Skeleton width={72} height={24} radius={999} />
                 </td>
-                <td className="px-5 py-4">
+                <td className="flex items-center gap-2 lg:table-cell lg:px-5 lg:py-4">
+                  <span className="text-[10px] text-faint lg:hidden">
+                    Conciliación:
+                  </span>
                   <Skeleton width={88} height={14} />
                 </td>
-                <td className="px-3 py-4">
+                <td className="absolute right-3 top-3 lg:static lg:px-3 lg:py-4">
                   <Skeleton width={36} height={36} radius={8} />
                 </td>
               </tr>
@@ -334,6 +365,7 @@ function AccountsTableSkeleton() {
           </tbody>
         </table>
       </div>
+
       <TablePaginationSkeleton />
     </div>
   );

@@ -21,7 +21,7 @@ import {
 import { ContactDetail } from "@/components/dashboard/contact-detail";
 import { StatusBadge } from "./status-badge";
 import { RowActionsMenu } from "@/components/dashboard/row-actions-menu";
-import { TablePagination, usePagination } from "@/components/dashboard/table-pagination";
+import { TablePagination, usePagination, defaultPageSize, } from "@/components/dashboard/table-pagination";
 import {
   ContactFormDialog,
   type ContactDraft,
@@ -98,6 +98,107 @@ function EmptyContacts({ onAdd }: { onAdd: (trigger: HTMLElement) => void }) {
         <Plus className="h-4 w-4" />
         Agregar contacto
       </button>
+    </div>
+  );
+}
+
+function ContactsTableSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Cargando contactos"
+      className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface"
+    >
+      <div className="lg:h-92 max-w-full overflow-hidden">
+        <table className="block w-full text-left text-sm lg:table">
+          {/* Encabezados para escritorio */}
+          <thead className="hidden whitespace-nowrap lg:table-header-group">
+            <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+              <th className="px-5 py-3">Contacto</th>
+              <th className="px-5 py-3">Tipo</th>
+              <th className="px-5 py-3">Correo</th>
+              <th className="px-5 py-3">Teléfono</th>
+              <th className="px-5 py-3">RFC</th>
+              <th className="px-5 py-3">Estado</th>
+              <th className="px-3 py-3">Acciones</th>
+            </tr>
+          </thead>
+
+          <tbody className="block divide-y divide-border lg:table-row-group">
+            {Array.from({ length: defaultPageSize }, (_, index) => (
+              <tr
+                key={index}
+                className="relative grid grid-cols-2 items-center gap-x-3 gap-y-3 p-3 lg:table-row lg:p-0"
+              >
+                {/* Contacto */}
+                <td className="col-span-2 min-w-0 pr-10 lg:px-5 lg:py-3.5">
+                  <div className="flex items-center gap-3">
+                    <Skeleton width={36} height={36} radius={12} />
+                    <div className="space-y-2">
+                      <Skeleton width={120} height={14} />
+                    </div>
+                  </div>
+                </td>
+
+                {/* Tipo */}
+                <td className="min-w-0 lg:px-5 lg:py-3.5">
+                  <Skeleton
+                    className="mb-1 lg:hidden"
+                    width={35}
+                    height={9}
+                  />
+                  <Skeleton width={65} height={12} />
+                </td>
+
+                {/* Correo */}
+                <td className="min-w-0 lg:px-5 lg:py-3.5">
+                  <Skeleton
+                    className="mb-1 lg:hidden"
+                    width={42}
+                    height={9}
+                  />
+                  <Skeleton width={115} height={12} />
+                </td>
+
+                {/* Teléfono */}
+                <td className="min-w-0 lg:px-5 lg:py-3.5">
+                  <Skeleton
+                    className="mb-1 lg:hidden"
+                    width={48}
+                    height={9}
+                  />
+                  <Skeleton width={85} height={12} />
+                </td>
+
+                {/* RFC */}
+                <td className="min-w-0 lg:px-5 lg:py-3.5">
+                  <Skeleton
+                    className="mb-1 lg:hidden"
+                    width={25}
+                    height={9}
+                  />
+                  <Skeleton width={90} height={12} />
+                </td>
+
+                {/* Estado */}
+                <td className="min-w-0 lg:px-5 lg:py-3.5">
+                  <Skeleton
+                    className="mb-1 lg:hidden"
+                    width={42}
+                    height={9}
+                  />
+                  <Skeleton width={60} height={22} radius={999} />
+                </td>
+
+                {/* Acciones */}
+                <td className="absolute right-3 top-3 lg:static lg:px-3 lg:py-3.5">
+                  <Skeleton width={36} height={36} radius={8} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -342,10 +443,7 @@ export function ContactsPage() {
             exit={{ opacity: 0, y: -2 }}
             transition={{ duration: 0.15, ease: "easeOut" }}
           >
-            <div className="rounded-2xl border border-border bg-surface px-6 py-14" role="status" aria-label="Cargando contactos">
-              <Skeleton width={180} height={16} radius={8} />
-              <Skeleton className="mt-3" width={280} height={12} radius={6} />
-            </div>
+            <ContactsTableSkeleton />
           </motion.div>
         ) : loadError && contacts.length === 0 ? (
           <motion.div
@@ -376,7 +474,7 @@ export function ContactsPage() {
           transition={{ duration: 0.2, ease: "easeOut" }}
         >
         <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-border bg-surface">
-          <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col border-b border-border gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <label className="flex flex-1 items-center gap-2 rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm sm:max-w-xs">
               <Search className="h-4 w-4 text-faint" />
               <input
@@ -387,7 +485,7 @@ export function ContactsPage() {
                 className="w-full bg-transparent outline-none placeholder:text-faint"
               />
             </label>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-1 md:grid-cols-2 items-center gap-2">
               <Select
                 label="Todos los tipos"
                 compact
@@ -422,17 +520,17 @@ export function ContactsPage() {
               </p>
             </div>
           ) : (
-            <div className="h-92 max-w-full overflow-x-auto">
+            <div className="h-253 lg:h-90 max-w-full overflow-hidden">
               <motion.div
                 key={pagination.page}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={fade}
-                className="w-fit min-w-full"
+                className="w-full"
               >
-                <table className="w-full min-w-0 text-left text-sm">
-                  <thead className="whitespace-nowrap">
-                    <tr className="border-y border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-faint">
+                <table className="block w-full text-left text-sm lg:table">
+                  <thead className="hidden whitespace-nowrap lg:table-header-group">
+                    <tr className="border-b border-border bg-overlay-soft/80 text-[10px] font-medium uppercase tracking-wide text-fain">
                       <th className="px-5 py-3 font-medium">Contacto</th>
                       <th className="px-5 py-3 font-medium">Tipo</th>
                       <th className="px-5 py-3 font-medium">Correo</th>
@@ -442,7 +540,7 @@ export function ContactsPage() {
                       <th className="px-3 py-3 font-medium">Acciones</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border">
+                  <tbody className="block lg:table-row-group">
                     {paginatedContacts.map((contact, index) => (
                       <tr
                         key={contact.id}
@@ -456,9 +554,9 @@ export function ContactsPage() {
                             openContactDetail(contact.id);
                           }
                         }}
-                        className="cursor-pointer transition-colors hover:bg-overlay-soft"
+                        className="relative grid grid-cols-2 border-b border-border items-center gap-x-3 gap-y-3 p-3 transition-colors hover:bg-overlay-soft lg:table-row lg:p-0"
                       >
-                        <td className="px-5 py-3.5">
+                        <td className="col-span-2 min-w-0 pr-10 lg:px-5 lg:py-3.5">
                           <div className="flex items-center gap-3">
                             <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-[11px] font-semibold text-primary">
                               {initials(contact.name)}
@@ -468,23 +566,38 @@ export function ContactsPage() {
                             </span>
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                        <td className="min-w-0 text-[11px] text-muted-foreground lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                          <span className="mb-1 block text-[9px] font-medium uppercase tracking-wide text-faint lg:hidden">
+                            Tipo
+                          </span>
                           {contact.kind}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                        <td className="min-w-0 text-[11px] text-muted-foreground lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                          <span className="mb-1 block text-[9px] font-medium uppercase tracking-wide text-faint lg:hidden">
+                            Correo
+                          </span>
                           {blank(contact.email)}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                        <td className="min-w-0 text-[11px] text-muted-foreground lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                          <span className="mb-1 block text-[9px] font-medium uppercase tracking-wide text-faint lg:hidden">
+                            Teléfono
+                          </span>
                           {blank(contact.phone)}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px] text-muted-foreground">
+                        <td className="min-w-0 text-[11px] text-muted-foreground lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                          <span className="mb-1 block text-[9px] font-medium uppercase tracking-wide text-faint lg:hidden">
+                            RFC
+                          </span>
                           {blank(contact.rfc)}
                         </td>
-                        <td className="whitespace-nowrap px-5 py-3.5 text-[11px]">
+                        <td className="min-w-0 text-[11px] lg:whitespace-nowrap lg:px-5 lg:py-3.5">
+                          <span className="mb-1 block text-[9px] font-medium uppercase tracking-wide text-faint lg:hidden">
+                            Estado
+                          </span>
                           <StatusBadge status={contact.status} />
                         </td>
                         <td
-                          className="px-3 py-3.5"
+                          className="absolute right-3 top-3 z-10 lg:static lg:px-3 lg:py-3.5"
                           onClick={(event) => event.stopPropagation()}
                           onKeyDown={(event) => event.stopPropagation()}
                         >

@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { Building2, LogOut, Moon, Save, Sparkles, Sun } from "lucide-react";
+import { Building2, LogOut, Moon, Save, Sparkles, Sun, CheckCircle, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCurrentUser } from "@/lib/use-current-user";
@@ -14,6 +14,7 @@ import {
 } from "@/lib/services/financial-spaces";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFinancialSpace } from "@/app/context/financial-space-context";
+import toast from "react-hot-toast";
 
 function Card({
   title,
@@ -166,7 +167,7 @@ function AppearanceToggle() {
 }
 
 function FinancialSpaceSettings() {
-  const { refreshKey } = useFinancialSpace();
+  const { refreshKey, notifySpaceChanged } = useFinancialSpace();
   const [financialSpace, setFinancialSpace] = useState<FinancialSpace | null>(null);
   const [name, setName] = useState("");
   const [type, setType] = useState<FinancialSpace["type"]>("business");
@@ -174,9 +175,8 @@ function FinancialSpaceSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
-useEffect(() => {
+  useEffect(() => {
     let active = true;
 
     async function loadFinancialSpace() {
@@ -219,13 +219,12 @@ useEffect(() => {
     };
   }, [refreshKey]);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!financialSpace || financialSpace.role !== "owner") return;
 
     setSaving(true);
     setError(null);
-    setSuccess(null);
 
     try {
       const updatedSpace = await updateCurrentFinancialSpace({
@@ -239,13 +238,16 @@ useEffect(() => {
       setName(updatedSpace.financialSpace.name);
       setType(updatedSpace.financialSpace.type);
       setPassword("");
-      setSuccess("Espacio financiero actualizado correctamente.");
+      notifySpaceChanged();
+      toast.success("Espacio financiero actualizado correctamente.", {
+          icon: <CheckCircle className="h-5 w-5 text-primary" />,
+        });
     } catch (saveError) {
-      setError(
-        saveError instanceof Error
-          ? saveError.message
-          : "No pudimos guardar los cambios.",
-      );
+      if (saveError instanceof Error) {
+        toast.error(saveError.message, {
+          icon: <XCircle className="h-5 w-5 text-red-400" />,
+        });
+      }
     } finally {
       setSaving(false);
     }
@@ -314,7 +316,6 @@ useEffect(() => {
             value={name}
             onChange={(event) => {
               setName(event.target.value);
-              setSuccess(null);
             }}
             disabled={!isOwner || saving}
             maxLength={80}
@@ -330,7 +331,6 @@ useEffect(() => {
             value={type}
             onChange={(event) => {
               setType(event.target.value as FinancialSpace["type"]);
-              setSuccess(null);
             }}
             disabled={!isOwner || saving}
             className="w-full rounded-xl border border-border bg-overlay px-3.5 py-2.5 text-sm text-foreground focus:border-primary/50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
@@ -351,7 +351,6 @@ useEffect(() => {
             value={password}
             onChange={(event) => {
               setPassword(event.target.value);
-              setSuccess(null);
             }}
             disabled={saving}
             autoComplete="current-password"
@@ -361,9 +360,6 @@ useEffect(() => {
           />
         </label>
       )}
-
-      {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
-      {success && <p role="status" className="text-sm text-primary">{success}</p>}
 
       {isOwner && (
         <SubmitButton disabled={saving || name.trim().length === 0 || password.length === 0}>

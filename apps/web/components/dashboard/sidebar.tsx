@@ -119,6 +119,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     <>
       <div className="flex h-16 items-center px-4 border-b border-b-border">
         <Logo />
+        <span className="ml-2 text-lg font-bold">Finnancer</span>
       </div>
 
       <nav className="py-6 px-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">

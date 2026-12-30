@@ -11,6 +11,7 @@ type RequestOptions = {
   method?: "GET" | "POST" | "PATCH";
   body?: unknown;
   cache?: RequestCache;
+  signal?: AbortSignal;
 };
 
 export async function apiRequest<T>(
@@ -21,6 +22,7 @@ export async function apiRequest<T>(
   const response = await fetch(path, {
     method: options.method ?? "GET",
     cache: options.cache,
+    signal: options.signal,
     headers:
       options.body === undefined
         ? undefined

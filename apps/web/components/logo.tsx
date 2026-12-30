@@ -18,7 +18,6 @@ export function Logo({ href = "#" }: { href?: string }) {
   return (
     <Link href={href} className="flex items-center">
       <LogoMark className="h-9 w-auto" />
-      <span className="ml-2 text-lg font-bold">Finnancer</span>
     </Link>
   );
 }

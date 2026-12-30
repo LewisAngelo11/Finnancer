@@ -2,8 +2,9 @@ import { GsapZoomModalShell } from "./gsap-zoom-modal-shell";
 import type { ModalOrigin } from "../auth-modal-shell";
 import { changeFinancialSpace } from "@/lib/services/financial-spaces";
 import { useFinancialSpace } from "@/app/context/financial-space-context";
-import { LoaderCircle, UserRound, Building2, ArrowDown } from "lucide-react";
+import { LoaderCircle, UserRound, Building2, ArrowDown, CheckCircle } from "lucide-react";
 import { ApiError } from "@/lib/services/api";
+import toast from "react-hot-toast";
 import { useState } from "react";
 
 type SpaceConfirmationDialogProps = {
@@ -50,6 +51,10 @@ export function SpaceConfirmationDialog({
             onConfirm();
             notifySpaceChanged();
             closeModal();
+            toast.success(
+                <span>Cambiaste al espacio de <strong>{space.name}</strong>.</span>,
+                { icon: <CheckCircle className="h-5 w-5 text-primary" />}
+            );
         } catch (error) {
             setError(
                 error instanceof ApiError

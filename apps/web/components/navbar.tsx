@@ -246,7 +246,7 @@ function MobileMenu({
               ref={panelRef}
               aria-hidden={!open}
               style={{ visibility: "hidden" }}
-              className="fixed inset-0 z-[60] flex flex-col md:hidden"
+              className="fixed inset-0 z-60 flex flex-col md:hidden"
             >
               <div className="menu-backdrop absolute inset-0 bg-black/60 backdrop-blur-md" />
 
@@ -304,7 +304,7 @@ function MobileMenu({
               aria-label="Cerrar menú"
               onClick={closeMenu}
               style={{ visibility: "hidden" }}
-              className="fixed z-[70] rounded-full p-2 text-white transition-colors hover:bg-white/10 md:hidden"
+              className="fixed z-70 rounded-full p-2 text-white transition-colors hover:bg-white/10 md:hidden"
             >
               <BurgerIcon />
             </button>
@@ -363,7 +363,10 @@ export function HeroNav({
         ref={navRef}
         className={`${heroNavClass} ${scrolled ? mobileScrolledClass : ""}`}
       >
-        <Logo />
+        <div className="flex h-16 items-center">
+          <Logo />
+          <span className="ml-2 text-lg font-bold">Finnancer</span>
+        </div>
         <NavLinks showUnderline />
         <div className="hidden md:block">
           <AccountLink hasSession={hasSession} />
@@ -415,7 +418,10 @@ export function Navbar({ hasSession }: { hasSession: boolean }) {
       aria-hidden={!showPill}
     >
       <div className={pillClass}>
-        <Logo />
+        <div className="flex h-16 items-center">
+          <Logo />
+          <span className="ml-2 text-lg font-bold">Finnancer</span>
+        </div>
         <NavLinks showUnderline={false} />
         <AccountLink hasSession={hasSession} />
       </div>

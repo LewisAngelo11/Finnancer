@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Menu, Sparkles, ChevronDown } from "lucide-react";
+import { Bell, Menu, Sparkles } from "lucide-react";
 import { Logo } from "../logo";
 import { UserMenu } from "./user-menu";
 import { useEffect, useRef, useState } from "react";
@@ -12,19 +12,30 @@ import { SpaceConfirmationDialog } from "./space-confirmation-dialog";
 type PendingSpace = {
   id: string;
   name: string;
+  type: string;
   origin: ModalOrigin;
 };
+
+type CurrentSpace = {
+  id: string;
+  name: string;
+  type: string;
+}
 
 export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [pendingSpace, setPendingSpace] = useState<PendingSpace | null>(null);
+  const [currentSpace, setCurrentSpace] = useState<CurrentSpace>({
+    id: "", name: "", type: ""
+  });
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [spaceRefreshKey, setSpaceRefreshKey] = useState(0);
 
   const notificationsRef = useRef<HTMLDivElement>(null);
 
   function handleSelectSpace(
-    space: { id: string; name: string },
+    space: { id: string; name: string, type: string },
+    current: { id: string; name: string, type: string },
     origin: ModalOrigin
   ) {
     setPendingSpace({
@@ -32,6 +43,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
         origin,
     });
 
+    setCurrentSpace(current);
     setConfirmationOpen(true);
   }
 
@@ -162,6 +174,7 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
         <SpaceConfirmationDialog
           open={confirmationOpen}
           space={pendingSpace}
+          current={currentSpace}
           origin={pendingSpace.origin}
           onClose={closeConfirmation}
           onConfirm={handleSpaceChanged}

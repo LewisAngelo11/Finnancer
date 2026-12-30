@@ -52,7 +52,8 @@ function FinancialSpacesSkeleton({ count = 2 }: { count?: number }) {
 
 type FinancialSpaceMenuProps = {
     onSelectSpace: (
-        space: { id: string; name: string },
+        space: { id: string; name: string, type: string },
+        current: { id: string; name: string, type: string },
         origin: ModalOrigin
     ) => void;
     dialogOpen: boolean;
@@ -72,11 +73,17 @@ export function FinancialSpaceMenu({ onSelectSpace, dialogOpen }: FinancialSpace
 
     function handleSpaceSelection(space: FinancialSpaces, trigger: HTMLButtonElement) {
         const origin = modalOriginFromElement(trigger);
-
+        
         onSelectSpace(
             {
                 id: space.financial_spaces.id,
                 name: space.financial_spaces.name,
+                type: space.financial_spaces.type
+            },
+            {
+                id: financialSpace?.id ?? "",
+                name: financialSpace?.name ?? "",
+                type: financialSpace?.type ?? ""
             },
             origin
         );
@@ -136,6 +143,7 @@ export function FinancialSpaceMenu({ onSelectSpace, dialogOpen }: FinancialSpace
             );
         } finally {
             setLoading(false);
+            setOpen(false);
         }
     }
 
@@ -230,7 +238,7 @@ export function FinancialSpaceMenu({ onSelectSpace, dialogOpen }: FinancialSpace
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: -8, scale: 0.98 }}
                         transition={{ duration: 0.2, ease: "easeOut" }}
-                        className="absolute left-1/3 -translate-x-1/3 md:left-0 md:translate-x-0 top-8 z-50 w-90 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
+                        className="absolute left-2/5 -translate-x-2/5 md:left-0 md:translate-x-0 top-8 z-50 w-90 overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl"
                     >
                         <div className="flex items-center justify-between border-b border-border p-4">
                             <div>
@@ -250,59 +258,62 @@ export function FinancialSpaceMenu({ onSelectSpace, dialogOpen }: FinancialSpace
                                 />
                             </button>
                         </div>
-                        {loadingSpaces ? (
-                            <FinancialSpacesSkeleton count={2} />
-                        ) : spacesError ? (
-                            <div className="p-4 text-sm text-red-400 text-center">
-                                {spacesError}
-                            </div>
-                        ) : allFinancialSpaces && allFinancialSpaces.length > 0 ? (
-                            allFinancialSpaces.map((space) => (
-                                <button
-                                    key={space.financial_spaces?.id}
-                                    type="button"
-                                    disabled={space.financial_spaces.id === financialSpace?.id}
-                                    onClick={(event) =>
-                                        handleSpaceSelection(space, event.currentTarget)
-                                    }
-                                    className="flex w-full gap-2 items-center justify-between p-4 border-b border-border transition-colors hover:bg-overlay-soft"
-                                >
-                                    <div className="flex gap-2">
-                                        {space.financial_spaces?.type === "personal" && (
-                                            <div className="p-2 bg-primary/20 rounded-xl">
-                                                <UserRound className="h-5 w-5 text-primary" />
-                                            </div>
-                                        )}
-                                        {space.financial_spaces?.type === "business" && (
-                                            <div className="p-2 bg-primary/20 rounded-xl">
-                                                <Building2 className="h-5 w-5 text-primary" />
-                                            </div>
-                                        )}
 
-                                        <div className="flex flex-col text-left">
-                                            <span className="text-sm font-semibold">
-                                                {space.financial_spaces?.name}
-                                            </span>
+                        <div className="flex flex-col w-full max-h-60 overflow-y-auto">
+                            {loadingSpaces ? (
+                                <FinancialSpacesSkeleton count={2} />
+                            ) : spacesError ? (
+                                <div className="p-4 text-sm text-red-400 text-center">
+                                    {spacesError}
+                                </div>
+                            ) : allFinancialSpaces && allFinancialSpaces.length > 0 ? (
+                                allFinancialSpaces.map((space) => (
+                                    <button
+                                        key={space.financial_spaces?.id}
+                                        type="button"
+                                        disabled={space.financial_spaces.id === financialSpace?.id}
+                                        onClick={(event) =>
+                                            handleSpaceSelection(space, event.currentTarget)
+                                        }
+                                        className="flex w-full gap-2 items-center justify-between p-4 border-b border-border transition-colors hover:bg-overlay-soft"
+                                    >
+                                        <div className="flex gap-2">
+                                            {space.financial_spaces?.type === "personal" && (
+                                                <div className="p-2 bg-primary/20 rounded-xl">
+                                                    <UserRound className="h-5 w-5 text-primary" />
+                                                </div>
+                                            )}
+                                            {space.financial_spaces?.type === "business" && (
+                                                <div className="p-2 bg-primary/20 rounded-xl">
+                                                    <Building2 className="h-5 w-5 text-primary" />
+                                                </div>
+                                            )}
 
-                                            <small className="text-xs text-subtle">
-                                                {SPACE_ROLE_LABELS[space?.role]}
-                                            </small>
+                                            <div className="flex flex-col text-left">
+                                                <span className="text-sm font-semibold">
+                                                    {space.financial_spaces?.name}
+                                                </span>
+
+                                                <small className="text-xs text-subtle">
+                                                    {SPACE_ROLE_LABELS[space?.role]}
+                                                </small>
+                                            </div>
                                         </div>
-                                    </div>
 
-                                    <div className="flex items-center gap-3">
-                                        <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-medium text-primary md:flex">
-                                            {SPACE_TYPE_LABELS[space.financial_spaces?.type]}
-                                        </span>
-                                        {space.financial_spaces.id === financialSpace?.id ? (<Check className="w-4 h-4 text-foreground" />) : (<div className="w-4 h-4" />)}
-                                    </div>
-                                </button>
-                            ))
-                        ) : (
-                            <div className="p-4 text-sm text-subtle text-center">
-                                No hay espacios financieros disponibles.
-                            </div>
-                        )}
+                                        <div className="flex items-center gap-3">
+                                            <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-1 text-xs font-medium text-primary md:flex">
+                                                {SPACE_TYPE_LABELS[space.financial_spaces?.type]}
+                                            </span>
+                                            {space.financial_spaces.id === financialSpace?.id ? (<Check className="w-4 h-4 text-foreground" />) : (<div className="w-4 h-4" />)}
+                                        </div>
+                                    </button>
+                                ))
+                            ) : (
+                                <div className="p-4 text-sm text-subtle text-center">
+                                    No hay espacios financieros disponibles.
+                                </div>
+                            )}
+                        </div>
                         <div className="p-4">
                             <button
                                 disabled

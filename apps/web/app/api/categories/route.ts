@@ -1,5 +1,6 @@
 import { isCategoryType, type CreateCategoryInput } from "@/lib/services/categories";
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentMembership } from "@/lib/financial-space/server";
 
 const categoryColumns = "id, financial_space_id, name, description, type, archived_at, created_at";
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -13,13 +14,7 @@ async function getCategoryContext() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return failure("No has iniciado sesión.", 401);
 
-  const { data: membership, error } = await supabase
-    .from("financial_space_memberships")
-    .select("financial_space_id, role")
-    .eq("user_id", user.id)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+  const { membership, error } = await getCurrentMembership(supabase, user.id);
 
   if (error) return failure("No se pudo consultar tu espacio financiero.", 500);
   if (!membership) return failure("No tienes una membresía activa.", 403);

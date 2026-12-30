@@ -1,21 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest } from "next/server";
-
-// Obtener la membresía actual del espacio financiero
-async function getCurrentMembership(
-    supabase: Awaited<ReturnType<typeof createClient>>,
-    userId: string
-) {
-    const { data, error } = await supabase
-        .from("financial_space_memberships")
-        .select("financial_space_id, role")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle()
-
-    return { membership: data, error };
-}
+import { getCurrentMembership } from "@/lib/financial-space/server";
 
 async function getAccountById(
     supabase: Awaited<ReturnType<typeof createClient>>,

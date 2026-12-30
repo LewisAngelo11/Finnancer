@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getCurrentMembership } from "@/lib/financial-space/server";
 
 type FinancialSpaceType = "personal" | "business";
 
@@ -11,21 +12,6 @@ type UpdateFinancialSpaceBody = {
 
 function isFinancialSpaceType(value: unknown): value is FinancialSpaceType {
   return value === "personal" || value === "business";
-}
-
-async function getCurrentMembership(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-) {
-  const { data, error } = await supabase
-    .from("financial_space_memberships")
-    .select("financial_space_id, role")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  return { membership: data, error };
 }
 
 export async function GET() {

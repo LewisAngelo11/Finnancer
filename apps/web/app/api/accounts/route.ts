@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest } from "next/server";
+import { getCurrentMembership } from "@/lib/financial-space/server";
 
 type bodyCreateAccount = {
     financial_space_id: unknown;
@@ -15,22 +16,6 @@ type bodyCreateAccount = {
 type FinancialAccountType = "bank" | "cash" | "savings" | "other";
 
 type Currency = "MXN";
-
-// Obtener la membresía actual del espacio financiero
-async function getCurrentMembership(
-    supabase: Awaited<ReturnType<typeof createClient>>,
-    userId: string
-) {
-    const { data, error } = await supabase
-        .from("financial_space_memberships")
-        .select("financial_space_id, role")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle()
-
-    return { membership: data, error };
-}
 
 // Obtener todas las cuentas financieras con su slado actual
 async function getAccountBalances(

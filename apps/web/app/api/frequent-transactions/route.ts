@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest } from "next/server";
+import { getCurrentMembership } from "@/lib/financial-space/server";
 
 type FrequentTransactionType = "income" | "expense" | "transfer";
 type PaymentMethod = "cash" | "debit_card" | "bank_transfer" | "other";
@@ -82,21 +83,6 @@ const validAccountTypeWithMethod: ValidAccountTypeWithMethod = {
     bank_transfer: ["bank", "savings"],
     other: ["bank", "cash", "savings", "other"],
 };
-
-async function getCurrentMembership(
-    supabase: Awaited<ReturnType<typeof createClient>>,
-    userId: string,
-) {
-    const { data, error } = await supabase
-        .from("financial_space_memberships")
-        .select("financial_space_id, role")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-    return { membership: data, error };
-}
 
 async function getAccountById(
     supabase: Awaited<ReturnType<typeof createClient>>,

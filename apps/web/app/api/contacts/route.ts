@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest } from "next/server";
+import { getCurrentMembership } from "@/lib/financial-space/server";
 
 type CreateContactBody = {
     name: unknown;
@@ -45,21 +46,6 @@ export async function GET() {
     }
 
     return Response.json({ contacts: contacts ?? [] }, { status: 200 });
-}
-
-async function getCurrentMembership(
-    supabase: Awaited<ReturnType<typeof createClient>>,
-    userId: string,
-) {
-    const { data, error } = await supabase
-        .from("financial_space_memberships")
-        .select("financial_space_id, role")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: true })
-        .limit(1)
-        .maybeSingle();
-
-    return { membership: data, error };
 }
 
 function isContactName(value: unknown): value is string {

@@ -13,6 +13,7 @@ import {
   type FinancialSpace,
 } from "@/lib/services/financial-spaces";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useFinancialSpace } from "@/app/context/financial-space-context";
 
 function Card({
   title,
@@ -165,6 +166,7 @@ function AppearanceToggle() {
 }
 
 function FinancialSpaceSettings() {
+  const { refreshKey } = useFinancialSpace();
   const [financialSpace, setFinancialSpace] = useState<FinancialSpace | null>(null);
   const [name, setName] = useState("");
   const [type, setType] = useState<FinancialSpace["type"]>("business");
@@ -174,35 +176,48 @@ function FinancialSpaceSettings() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+useEffect(() => {
+    let active = true;
 
-    void (async () => {
+    async function loadFinancialSpace() {
       try {
+        setLoading(true);
+        setError(null);
+
         const nextSpace = await getCurrentFinancialSpace();
-        if (cancelled) return;
+
+        if (!active) return;
+
         setFinancialSpace(nextSpace);
+
         if (nextSpace) {
-          setName(nextSpace.name);
-          setType(nextSpace.type);
+            setName(nextSpace.name);
+            setType(nextSpace.type);
+        } else {
+            setName("");
+            setType("business");
         }
       } catch (loadError) {
-        if (!cancelled) {
-          setError(
+        if (!active) return;
+
+        setError(
             loadError instanceof Error
-              ? loadError.message
-              : "No pudimos cargar el espacio financiero.",
-          );
-        }
+                ? loadError.message
+                : "No pudimos cargar el espacio financiero.",
+        );
       } finally {
-        if (!cancelled) setLoading(false);
+          if (active) {
+            setLoading(false);
+          }
       }
-    })();
+    }
+
+    loadFinancialSpace();
 
     return () => {
-      cancelled = true;
+      active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

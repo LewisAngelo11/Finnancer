@@ -37,6 +37,7 @@ import {
 } from "../../../auth-modal-shell";
 import { RegisterFrequentTransactionModal } from "../register-frequent-transaction-modal";
 import { FrequentsTableSkeleton, TransactionsTableSkeleton } from "../transactions-table-skeleton";
+import { useFinancialSpace } from "@/app/context/financial-space-context";
 
 const statLabels = [
   {
@@ -201,6 +202,7 @@ export function IncomeView({
   onEditIncome?: (transaction: TransactionRecord) => void;
   onViewTransaction?: (transaction: TransactionRecord) => void;
 }) {
+  const { refreshKey } = useFinancialSpace();
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [frequentTransactions, setFrequentTransactions] = useState<FrequentTransactionRecord[]>([]);
   const [categorias, setCategorias] = useState<CategoryRecord[]>([]);
@@ -302,7 +304,7 @@ export function IncomeView({
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   const onSuccess = async () => {
     const all = await listTransactions();

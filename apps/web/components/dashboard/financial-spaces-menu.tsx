@@ -59,7 +59,7 @@ type FinancialSpaceMenuProps = {
 };
 
 export function FinancialSpaceMenu({ onSelectSpace, dialogOpen }: FinancialSpaceMenuProps) {
-    const { refreshKey, notifySpaceChanged } = useFinancialSpace();
+    const { refreshKey } = useFinancialSpace();
     const [financialSpace, setFinancialSpace] = useState<FinancialSpace | null>(null);
     const [allFinancialSpaces, setAllFinancialSpaces] = useState<FinancialSpaces[] | null>(null);
     const [open, setOpen] = useState(false);
@@ -194,11 +194,15 @@ export function FinancialSpaceMenu({ onSelectSpace, dialogOpen }: FinancialSpace
                     ) : (
                         <motion.button
                             key={error ? "financial-space-error" : "financial-space-ready"}
-                            className={`flex h-5 items-center text-sm leading-none p-4 bg-surface border border-border rounded-lg overflow-hiddene ${
+                            className={`flex h-5 items-center text-sm leading-none p-4 border rounded-lg overflow-hiddene ${
                             error
                                 ? "text-red-400"
                                 : "text-muted-foreground"
-                            }`}
+                            } ${
+                            open
+                                ? "bg-primary/10 border-primary/30 text-primary"
+                                : "bg-surface border-border"
+                            } `}
                             role={error ? "alert" : undefined}
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
@@ -207,7 +211,13 @@ export function FinancialSpaceMenu({ onSelectSpace, dialogOpen }: FinancialSpace
                             onClick={() => setOpen((value) => !value)}
                         >
                             <span className="max-w-20 md:max-w-40 truncate">{spaceLabel}</span>
-                            <ChevronDown className="ml-2 h-4 w-4 text-faint transition-transform duration-200" />
+                            <ChevronDown
+                                className={`ml-2 h-4 w-4 text-faint transition-transform duration-200 ${
+                                open
+                                    ? "rotate-180 text-primary"
+                                    : "rotate-0"
+                                }`}
+                            />
                         </motion.button>
                     )}
                 </AnimatePresence>

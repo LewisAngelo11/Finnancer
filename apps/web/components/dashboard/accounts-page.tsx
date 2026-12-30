@@ -44,6 +44,7 @@ import {
   type AccountType,
   type FinancialAccount,
 } from "@/lib/services/accounts";
+import { useFinancialSpace } from "@/app/context/financial-space-context";
 
 type AccountDialogMode = "crear" | "editar";
 type ConnectionStatus = "manual" | "connected" | "attention";
@@ -747,6 +748,7 @@ function AddAccountDialog({
 }
 
 export function AccountsPage() {
+  const { refreshKey } = useFinancialSpace();
   const [accountOpen, setAccountOpen] = useState(false);
   const [accountMode, setAccountMode] = useState<AccountDialogMode>("crear");
   const [accountTarget, setAccountTarget] = useState<FinancialAccount | null>(null);
@@ -769,7 +771,7 @@ export function AccountsPage() {
 
   useEffect(() => {
     getFinancialAccounts();
-  },[]);
+  },[refreshKey]);
 
   const totalBalance = accounts.reduce((total, account) => {
     return total + (Number.isFinite(account.current_balance) ? account.current_balance : 0);

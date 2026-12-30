@@ -16,6 +16,7 @@ import {
 } from "@/lib/services/categories";
 import { CategoriesTable } from "./categories-table";
 import { CategoryFormDialog } from "./category-form-dialog";
+import { useFinancialSpace } from "@/app/context/financial-space-context";
 
 type FormSession = {
   key: number;
@@ -25,7 +26,9 @@ type FormSession = {
 };
 
 export function CategoriesPage() {
+  const { refreshKey } = useFinancialSpace();
   const [catalog, setCatalog] = useState<CategoryCatalog | null>(null);
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [form, setForm] = useState<FormSession | null>(null);
@@ -34,20 +37,34 @@ export function CategoriesPage() {
   useEffect(() => {
     let active = true;
 
-    getCategoryCatalog()
-      .then((data) => {
-        if (active) setCatalog(data);
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setLoadError(error instanceof ApiError ? error.message : "No se pudieron cargar las categorías.");
-        }
-      });
+    async function loadCategories() {
+      try {
+        setLoadingCatalog(true);
+        setLoadError("");
+
+        const data = await getCategoryCatalog();
+        if (!active) return;
+
+        setCatalog(data);
+      } catch (error: unknown) {
+        if (!active) return;
+
+        setLoadError(
+          error instanceof ApiError
+            ? error.message
+            : "No se pudieron cargar las categorías.",
+        );
+      } finally {
+        if (active) setLoadingCatalog(false);
+      }
+    }
+
+    loadCategories();
 
     return () => {
       active = false;
-    };
-  }, [attempt]);
+    };  
+  }, [attempt, refreshKey]);
 
   function retry() {
     setLoadError("");
@@ -127,7 +144,7 @@ export function CategoriesPage() {
       <CategoriesTable
         categories={catalog?.categories ?? []}
         canManage={catalog?.canManage ?? false}
-        loading={!catalog && !loadError}
+        loading={loadingCatalog && !loadError}
         error={loadError}
         onRetry={retry}
         pendingId={pendingId}

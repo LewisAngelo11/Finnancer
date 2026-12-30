@@ -36,6 +36,7 @@ import {
   type ContactRecord,
   type CreateContactInput,
 } from "@/lib/services/contacts";
+import { useFinancialSpace } from "@/app/context/financial-space-context"; 
 
 type ContactStatus = "Activo" | "Inactivo";
 
@@ -204,6 +205,7 @@ function ContactsTableSkeleton() {
 }
 
 export function ContactsPage() {
+  const { refreshKey } = useFinancialSpace();
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loadingContacts, setLoadingContacts] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -223,30 +225,36 @@ export function ContactsPage() {
   useEffect(() => {
     let active = true;
 
-    listContacts()
-      .then((records) => {
-        if (!active) return;
-        const incoming = records.map(toContact);
-        setContacts((current) => {
-          const ids = new Set(incoming.map((contact) => contact.id));
-          return [...incoming, ...current.filter((contact) => !ids.has(contact.id))];
-        });
+    async function loadContacts() {
+      try {
+        setLoadingContacts(true);
         setLoadError("");
-      })
-      .catch((error: unknown) => {
+        setContacts([]);
+
+        const records = await listContacts();
         if (!active) return;
+
+        const incoming = records.map(toContact);
+        setContacts(incoming);
+      } catch (error: unknown) {
+        if (!active) return;
+
         setLoadError(
-          error instanceof ApiError ? error.message : "No se pudieron cargar los contactos.",
+            error instanceof ApiError
+              ? error.message
+              : "No se pudieron cargar los contactos.",
         );
-      })
-      .finally(() => {
+      } finally {
         if (active) setLoadingContacts(false);
-      });
+      }
+    }
+
+    loadContacts();
 
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshKey]);
 
   function openForm(trigger?: HTMLElement | null) {
     setEditingContact(null);

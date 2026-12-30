@@ -87,7 +87,6 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
               <FinancialSpaceMenu
                 onSelectSpace={handleSelectSpace}
                 dialogOpen={confirmationOpen}
-                refreshKey={spaceRefreshKey}
               />
             </div>
           </div>
@@ -96,7 +95,6 @@ export function Topbar({ onMenuClick }: { onMenuClick: () => void }) {
             <FinancialSpaceMenu
               onSelectSpace={handleSelectSpace}
               dialogOpen={confirmationOpen}
-              refreshKey={spaceRefreshKey}
             />
           </div>
 
